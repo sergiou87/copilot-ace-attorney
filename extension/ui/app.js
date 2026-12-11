@@ -34,10 +34,12 @@ const els = {
     evidenceTitle: document.getElementById("evidenceTitle"),
     evidenceDetail: document.getElementById("evidenceDetail"),
     characterSlot: document.getElementById("characterSlot"),
+    deskProp: document.getElementById("deskProp"),
     calloutOverlay: document.getElementById("calloutOverlay"),
     calloutBurst: document.getElementById("calloutBurst"),
     flashOverlay: document.getElementById("flashOverlay"),
     audioHint: document.getElementById("audioHint"),
+    textboxBg: document.getElementById("textboxBg"),
     nameplate: document.getElementById("nameplate"),
     dialogueBox: document.getElementById("dialogueBox"),
     dialogueText: document.getElementById("dialogueText"),
@@ -101,6 +103,22 @@ function renderAssetBadge() {
         els.btnAssets.textContent = "Retro Pack";
         els.btnAssets.classList.remove("custom");
         els.assetsSummary.textContent = "Using built-in retro pixel-art sprites and Web Audio chiptune SFX.";
+    }
+    els.stage.classList.toggle("ds-frame", Boolean(m.customPackActive));
+
+    const textboxUrl = m.ui?.textbox;
+    els.stage.classList.toggle("has-custom-textbox", Boolean(textboxUrl));
+    if (textboxUrl) {
+        els.textboxBg.src = textboxUrl;
+        els.textboxBg.classList.remove("hidden");
+    } else {
+        els.textboxBg.classList.add("hidden");
+    }
+
+    if (m.ui?.arrow) {
+        els.continueArrow.innerHTML = `<img src="${m.ui.arrow}" alt="next" />`;
+    } else {
+        els.continueArrow.textContent = "▼";
     }
     els.assetsPathBox.textContent = m.assetsDir || "~/.copilot/extensions/ace-attorney/assets";
 }
@@ -173,10 +191,12 @@ function triggerCallout(callout) {
     }
     const customGif = state.assetManifest?.callouts?.[callout];
     if (customGif) {
+        els.calloutOverlay.classList.add("custom-gif");
         els.calloutBurst.className = "callout-gif-wrap";
         // Cache-bust query ensures animated GIF plays from frame 0 each time
         els.calloutBurst.innerHTML = `<img class="callout-gif" src="${customGif}?t=${Date.now()}" alt="${escapeHtml(callout)}" />`;
     } else {
+        els.calloutOverlay.classList.remove("custom-gif");
         const labels = {
             OBJECTION: "OBJECTION!",
             HOLD_IT: "HOLD IT!",
@@ -226,10 +246,24 @@ function showBeat(index) {
     els.beatCounter.textContent = `${index + 1} / ${state.beats.length}`;
     els.stage.dataset.role = role;
 
-    // Optional custom background (authentic courtroom art already includes the bench/desk)
+    // Optional custom background + foreground desk/witness stand prop
     const customBg = state.assetManifest?.backgrounds?.[role];
     els.bgLayer.style.backgroundImage = customBg ? `url("${customBg}")` : "";
     els.stage.classList.toggle("has-custom-bg", Boolean(customBg));
+
+    const ui = state.assetManifest?.ui || {};
+    let propUrl = null;
+    if ((role === "defense" || role === "prosecution") && ui.defenseBench) {
+        propUrl = ui.defenseBench;
+    } else if (role === "witness" && ui.witnessStand) {
+        propUrl = ui.witnessStand;
+    }
+    if (propUrl && customBg) {
+        els.deskProp.src = propUrl;
+        els.deskProp.className = `desk-prop role-${role}`;
+    } else {
+        els.deskProp.className = "desk-prop hidden";
+    }
 
     // Speedlines on dramatic poses/callouts
     const dramatic = Boolean(beat.callout || beat.pose === "pointing" || beat.pose === "deskslam");

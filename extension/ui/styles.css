@@ -121,18 +121,31 @@ html, body {
     flex: 1;
     min-height: 0;
     display: flex;
+    align-items: center;
+    justify-content: center;
     overflow: hidden;
-    background: #080b12;
+    background: #000;
+    container-type: size;
 }
 
 .stage {
     position: relative;
     flex: 1;
+    height: 100%;
     overflow: hidden;
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
     background: #1b2234;
+}
+
+.stage.ds-frame {
+    flex: none;
+    width: min(100cqw, calc(100cqh * 4 / 3));
+    height: min(100cqh, calc(100cqw * 3 / 4));
+    container-type: size;
+    background: #000;
+    box-shadow: 0 0 0 1px #1e293b, 0 12px 32px rgba(0, 0, 0, 0.75);
 }
 
 .stage.shake {
@@ -648,16 +661,50 @@ html, body {
 
 .stage.has-custom-bg .bg-layer {
     image-rendering: pixelated;
-    background-size: cover;
-    background-position: center bottom;
+    background-size: 100% 100%;
+    background-position: center;
+    background-repeat: no-repeat;
 }
 
 .stage.has-custom-bg .desk-layer {
     display: none;
 }
 
+/* Custom foreground bench / witness stand aligned to 256x192 DS frame */
+.desk-prop {
+    position: absolute;
+    pointer-events: none;
+    image-rendering: pixelated;
+    z-index: 3;
+}
+
+.desk-prop.role-defense {
+    left: 0;
+    bottom: 2.6%;
+    width: 77.35%;
+    height: auto;
+}
+
+.desk-prop.role-prosecution {
+    right: 0;
+    left: auto;
+    bottom: 2.6%;
+    width: 77.35%;
+    height: auto;
+    transform: scaleX(-1);
+}
+
+.desk-prop.role-witness {
+    left: 0;
+    bottom: 0;
+    width: 100%;
+    height: auto;
+}
+
 .character-slot.custom-pack {
-    inset: 0 0 92px 0;
+    inset: 0;
+    align-items: stretch;
+    justify-content: stretch;
 }
 
 .character-slot.custom-pack img.custom-sprite {
@@ -665,21 +712,116 @@ html, body {
     height: 100%;
     max-width: 100%;
     max-height: 100%;
-    object-fit: contain;
-    object-position: center bottom;
+    object-fit: fill;
+    image-rendering: pixelated;
     filter: none;
 }
 
+/* Authentic DS textbox4.png overlay (256x192: nameplate y=113..124, box y=124..192) */
+.stage.has-custom-textbox .dialogue-wrap {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    z-index: 6;
+    pointer-events: none;
+}
+
+.stage.has-custom-textbox .textbox-bg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    image-rendering: pixelated;
+    pointer-events: none;
+}
+
+.stage.has-custom-textbox .nameplate {
+    position: absolute;
+    top: 58.6%;
+    left: 1.6%;
+    width: 45%;
+    height: 6.4%;
+    padding: 0 2cqw;
+    display: flex;
+    align-items: center;
+    background: transparent !important;
+    border: none !important;
+    border-radius: 0;
+    font-size: 3.7cqw;
+    font-weight: 400;
+    letter-spacing: 0.02em;
+    color: #ffffff;
+    text-shadow: 0.35cqw 0.35cqw 0 rgba(0, 0, 0, 0.9);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.stage.has-custom-textbox .dialogue-box {
+    position: absolute;
+    top: 65%;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    min-height: 0;
+    padding: 3.1cqw 7.5cqw 2.4cqw 3.8cqw;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    pointer-events: auto;
+    overflow: hidden;
+}
+
+.stage.has-custom-textbox .dialogue-text {
+    font-size: 4.9cqw;
+    line-height: 1.24;
+    font-weight: 400;
+    text-shadow: 0.4cqw 0.4cqw 0 rgba(0, 0, 0, 0.95);
+}
+
+.stage.has-custom-textbox .continue-arrow {
+    right: 2.4%;
+    bottom: 7%;
+    width: 5.5%;
+    height: auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    animation: bounceArrowX 0.55s ease-in-out infinite alternate;
+}
+
+.stage.has-custom-textbox .continue-arrow img {
+    width: 100%;
+    height: auto;
+    image-rendering: pixelated;
+    display: block;
+}
+
+@keyframes bounceArrowX {
+    from { transform: translateX(0); }
+    to { transform: translateX(0.9cqw); }
+}
+
+/* Full-screen DS callout GIFs (objection.gif 260x192, holdit.gif 256x192) */
+.callout-overlay.custom-gif {
+    background: transparent;
+}
+
 .callout-gif-wrap {
-    display: grid;
-    place-items: center;
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
 }
 
 .callout-gif {
-    max-width: 85%;
-    max-height: 55vh;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
     image-rendering: pixelated;
-    filter: drop-shadow(0 6px 20px rgba(0, 0, 0, 0.7));
+    filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.55));
 }
 
 .hidden { display: none !important; }

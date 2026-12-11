@@ -40,8 +40,9 @@
                 <!-- Character sprite -->
                 <div class="character-slot" id="characterSlot"></div>
 
-                <!-- Courtroom wooden desk foreground -->
+                <!-- Courtroom wooden desk foreground (built-in fallback or custom bench/stand prop) -->
                 <div class="desk-layer" id="deskLayer"></div>
+                <img class="desk-prop hidden" id="deskProp" alt="" />
 
                 <!-- Dramatic callout burst (OBJECTION / HOLD IT / TAKE THAT / VERDICT) -->
                 <div class="callout-overlay hidden" id="calloutOverlay">
@@ -56,6 +57,7 @@
 
                 <!-- Classic Ace Attorney dialogue box -->
                 <div class="dialogue-wrap" id="dialogueWrap">
+                    <img class="textbox-bg hidden" id="textboxBg" alt="" />
                     <div class="nameplate" id="nameplate">Judge</div>
                     <div class="dialogue-box" id="dialogueBox">
                         <div class="dialogue-text" id="dialogueText"></div>

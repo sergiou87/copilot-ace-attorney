@@ -138,6 +138,7 @@ export function scanAssetPack(extensionDir) {
         characters: { defense: {}, prosecution: {}, judge: {}, witness: {} },
         backgrounds: {},
         callouts: {},
+        ui: {},
         music: {},
         sounds: {},
         fontUrl: null,
@@ -220,6 +221,21 @@ export function scanAssetPack(extensionDir) {
         const hit = findFileByPatterns(rootImages, patterns);
         if (hit) {
             manifest.callouts[key] = toAssetUrl(assetsDir, join(assetsDir, hit.name));
+            manifest.count++;
+        }
+    }
+
+    // 3b. DS UI & foreground desk props (textbox4.png, arrow.png, defense bench, witness_stand.png)
+    const uiPatterns = {
+        textbox: [/^textbox\d*$/, /textbox/],
+        arrow: [/^arrow$/],
+        defenseBench: [/defense\s*bench/, /defensedesk/],
+        witnessStand: [/^witness_stand$/, /witnessdesk/],
+    };
+    for (const [key, patterns] of Object.entries(uiPatterns)) {
+        const hit = findFileByPatterns(rootImages, patterns);
+        if (hit) {
+            manifest.ui[key] = toAssetUrl(assetsDir, join(assetsDir, hit.name));
             manifest.count++;
         }
     }
