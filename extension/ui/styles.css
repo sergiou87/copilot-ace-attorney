@@ -231,53 +231,28 @@ html, body {
     animation: speedScroll 0.22s linear infinite;
 }
 
-/* GPU-composited 2-tile track for bg_action.png (each tile = 768x192 = 300% stage width) */
+/* Native 256x192 DS canvas scroller for bg_action.png — zero oversized GPU layers, zero tile flicker */
 .speedlines.custom-action {
     inset: 0;
     background: none !important;
     overflow: hidden;
     z-index: 1;
+    transition: none;
 }
 
 .speedlines.custom-action.active {
     opacity: 1;
 }
 
-.speedlines-track {
-    display: flex;
-    width: 600%;
-    height: 100%;
-    will-change: transform;
-}
-
-.speedlines-track img {
-    width: 50%;
+.speedlines-canvas {
+    width: 100%;
     height: 100%;
     display: block;
-    flex-shrink: 0;
     image-rendering: pixelated;
 }
 
-.speedlines.custom-action.active .speedlines-track {
-    animation: actionTrackScroll 0.3s linear infinite;
-}
-
-.stage[data-role="prosecution"] .speedlines.custom-action .speedlines-track img {
-    transform: scaleX(-1);
-}
-
-.stage[data-role="prosecution"] .speedlines.custom-action.active .speedlines-track {
-    animation: actionTrackScrollRev 0.3s linear infinite;
-}
-
-@keyframes actionTrackScroll {
-    from { transform: translate3d(0%, 0, 0); }
-    to { transform: translate3d(-50%, 0, 0); }
-}
-
-@keyframes actionTrackScrollRev {
-    from { transform: translate3d(-50%, 0, 0); }
-    to { transform: translate3d(0%, 0, 0); }
+.stage.has-action-bg .bg-layer {
+    visibility: hidden;
 }
 
 @keyframes speedScroll {

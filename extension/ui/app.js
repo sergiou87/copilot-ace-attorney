@@ -22,6 +22,96 @@ const state = {
 
 const preloadedImages = new Map();
 
+// Native 256x192 canvas scroller for bg_action.png (60fps, zero GPU tile flicker)
+const actionScroller = {
+    canvas: null,
+    ctx: null,
+    img: null,
+    src: null,
+    rafId: null,
+    active: false,
+    reverse: false,
+    offset: 0,
+    lastTs: 0,
+};
+
+function setupActionScroller(url) {
+    if (!url) {
+        stopActionScroller();
+        actionScroller.src = null;
+        actionScroller.img = null;
+        actionScroller.canvas = null;
+        actionScroller.ctx = null;
+        els.speedlines.innerHTML = "";
+        return;
+    }
+    if (actionScroller.src === url && actionScroller.canvas) return;
+    actionScroller.src = url;
+    const canvas = document.createElement("canvas");
+    canvas.width = 256;
+    canvas.height = 192;
+    canvas.className = "speedlines-canvas";
+    const ctx = canvas.getContext("2d", { alpha: false });
+    ctx.imageSmoothingEnabled = false;
+    actionScroller.canvas = canvas;
+    actionScroller.ctx = ctx;
+    els.speedlines.replaceChildren(canvas);
+
+    const img = preloadedImages.get(url) || new Image();
+    img.src = url;
+    actionScroller.img = img;
+}
+
+function drawActionFrame(ts) {
+    if (!actionScroller.active) {
+        actionScroller.rafId = null;
+        return;
+    }
+    const { ctx, img } = actionScroller;
+    if (ctx && img && img.complete && img.naturalWidth > 0) {
+        const dt = actionScroller.lastTs ? Math.min(50, ts - actionScroller.lastTs) : 16.67;
+        actionScroller.lastTs = ts;
+        const w = img.naturalWidth; // 768
+        const speedPxPerMs = 1.6; // ~960px/s in native 256px DS space
+        actionScroller.offset = (actionScroller.offset + dt * speedPxPerMs) % w;
+        const x = Math.floor(actionScroller.offset);
+
+        ctx.save();
+        if (actionScroller.reverse) {
+            ctx.translate(256, 0);
+            ctx.scale(-1, 1);
+        }
+        // Draw seamless wrap across 256px viewport
+        ctx.drawImage(img, -x, 0, w, 192);
+        if (w - x < 256) {
+            ctx.drawImage(img, w - x, 0, w, 192);
+        }
+        ctx.restore();
+    }
+    actionScroller.rafId = requestAnimationFrame(drawActionFrame);
+}
+
+function setActionScrollerActive(active, reverse) {
+    actionScroller.reverse = Boolean(reverse);
+    if (active && actionScroller.canvas) {
+        if (!actionScroller.active) {
+            actionScroller.active = true;
+            actionScroller.lastTs = 0;
+            actionScroller.rafId = requestAnimationFrame(drawActionFrame);
+        }
+    } else {
+        stopActionScroller();
+    }
+}
+
+function stopActionScroller() {
+    actionScroller.active = false;
+    if (actionScroller.rafId) {
+        cancelAnimationFrame(actionScroller.rafId);
+        actionScroller.rafId = null;
+    }
+}
+
 function preloadAssetImages(manifest) {
     if (!manifest) return;
     const urls = new Set();
@@ -139,20 +229,16 @@ function renderAssetBadge() {
     }
     els.stage.classList.toggle("ds-frame", Boolean(m.customPackActive));
 
-    // Action speedlines background (bg_action.png) as 2-tile GPU-composited track
+    // Action speedlines background (bg_action.png) via native 256x192 canvas
     const actionBg = m.backgrounds?.action;
     if (actionBg) {
         els.speedlines.classList.add("custom-action");
         els.speedlines.style.backgroundImage = "";
-        if (els.speedlines.dataset.actionSrc !== actionBg) {
-            els.speedlines.dataset.actionSrc = actionBg;
-            els.speedlines.innerHTML = `<div class="speedlines-track"><img src="${actionBg}" alt="" /><img src="${actionBg}" alt="" /></div>`;
-        }
+        setupActionScroller(actionBg);
     } else {
         els.speedlines.classList.remove("custom-action");
         els.speedlines.style.backgroundImage = "";
-        delete els.speedlines.dataset.actionSrc;
-        els.speedlines.innerHTML = "";
+        setupActionScroller(null);
     }
 
     // Prefer v4 9-slice textbox (mainbox + nametag_left/center/right) over static textbox4.png
@@ -345,9 +431,12 @@ function showBeat(index) {
         els.deskProp.className = "desk-prop hidden";
     }
 
-    // Speedlines on dramatic poses/callouts
+    // Speedlines on dramatic poses/callouts (hide .bg-layer while active so it can never bleed through)
     const dramatic = Boolean(beat.callout || beat.pose === "pointing" || beat.pose === "deskslam");
+    const useCustomAction = dramatic && Boolean(state.assetManifest?.backgrounds?.action);
     els.speedlines.classList.toggle("active", dramatic);
+    els.stage.classList.toggle("has-action-bg", useCustomAction);
+    setActionScrollerActive(useCustomAction, role === "prosecution");
 
     // Evidence card
     if (beat.evidence) {
