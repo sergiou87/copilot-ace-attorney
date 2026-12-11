@@ -139,14 +139,20 @@ function renderAssetBadge() {
     }
     els.stage.classList.toggle("ds-frame", Boolean(m.customPackActive));
 
-    // Action speedlines background (bg_action.png)
+    // Action speedlines background (bg_action.png) as 2-tile GPU-composited track
     const actionBg = m.backgrounds?.action;
     if (actionBg) {
         els.speedlines.classList.add("custom-action");
-        els.speedlines.style.backgroundImage = `url("${actionBg}")`;
+        els.speedlines.style.backgroundImage = "";
+        if (els.speedlines.dataset.actionSrc !== actionBg) {
+            els.speedlines.dataset.actionSrc = actionBg;
+            els.speedlines.innerHTML = `<div class="speedlines-track"><img src="${actionBg}" alt="" /><img src="${actionBg}" alt="" /></div>`;
+        }
     } else {
         els.speedlines.classList.remove("custom-action");
         els.speedlines.style.backgroundImage = "";
+        delete els.speedlines.dataset.actionSrc;
+        els.speedlines.innerHTML = "";
     }
 
     // Prefer v4 9-slice textbox (mainbox + nametag_left/center/right) over static textbox4.png

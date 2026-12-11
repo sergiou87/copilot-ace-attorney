@@ -165,6 +165,7 @@ html, body {
 .bg-layer {
     position: absolute;
     inset: 0;
+    z-index: 0;
     background-size: cover;
     background-position: center;
     will-change: transform;
@@ -212,7 +213,7 @@ html, body {
     transition: opacity 0.15s ease;
 }
 
-.stage[data-role="prosecution"] .speedlines {
+.stage[data-role="prosecution"] .speedlines:not(.custom-action) {
     background: repeating-linear-gradient(
         8deg,
         rgba(150, 22, 42, 0.9) 0px,
@@ -224,45 +225,59 @@ html, body {
     );
 }
 
-.speedlines.active {
+.speedlines.active:not(.custom-action) {
     opacity: 1;
     will-change: transform;
     animation: speedScroll 0.22s linear infinite;
 }
 
-/* GPU-composited scrolling bg_action.png (768x192 = 300% stage width = 75% of 400% layer) */
+/* GPU-composited 2-tile track for bg_action.png (each tile = 768x192 = 300% stage width) */
 .speedlines.custom-action {
-    top: 0;
-    left: 0;
-    right: auto;
-    bottom: auto;
-    width: 400%;
-    height: 100%;
-    background-size: 75% 100%;
-    background-repeat: repeat-x;
-    background-position: 0 0;
-    image-rendering: pixelated;
+    inset: 0;
+    background: none !important;
+    overflow: hidden;
     z-index: 1;
-    will-change: transform;
 }
 
 .speedlines.custom-action.active {
     opacity: 1;
-    animation: actionBgScroll 0.28s linear infinite;
 }
 
-.stage[data-role="prosecution"] .speedlines.custom-action.active {
-    animation: actionBgScrollRev 0.28s linear infinite;
+.speedlines-track {
+    display: flex;
+    width: 600%;
+    height: 100%;
+    will-change: transform;
 }
 
-@keyframes actionBgScroll {
+.speedlines-track img {
+    width: 50%;
+    height: 100%;
+    display: block;
+    flex-shrink: 0;
+    image-rendering: pixelated;
+}
+
+.speedlines.custom-action.active .speedlines-track {
+    animation: actionTrackScroll 0.3s linear infinite;
+}
+
+.stage[data-role="prosecution"] .speedlines.custom-action .speedlines-track img {
+    transform: scaleX(-1);
+}
+
+.stage[data-role="prosecution"] .speedlines.custom-action.active .speedlines-track {
+    animation: actionTrackScrollRev 0.3s linear infinite;
+}
+
+@keyframes actionTrackScroll {
     from { transform: translate3d(0%, 0, 0); }
-    to { transform: translate3d(-75%, 0, 0); }
+    to { transform: translate3d(-50%, 0, 0); }
 }
 
-@keyframes actionBgScrollRev {
-    from { transform: translate3d(-75%, 0, 0) scaleX(-1); }
-    to { transform: translate3d(0%, 0, 0) scaleX(-1); }
+@keyframes actionTrackScrollRev {
+    from { transform: translate3d(-50%, 0, 0); }
+    to { transform: translate3d(0%, 0, 0); }
 }
 
 @keyframes speedScroll {
