@@ -346,14 +346,33 @@ function triggerCallout(callout) {
     if (state.calloutTimer) clearTimeout(state.calloutTimer);
     if (!callout) {
         els.calloutOverlay.classList.add("hidden");
+        els.calloutBurst.innerHTML = "";
         return;
     }
     const customGif = state.assetManifest?.callouts?.[callout];
+    const hideAfter = (ms) => {
+        if (state.calloutTimer) clearTimeout(state.calloutTimer);
+        state.calloutTimer = setTimeout(() => {
+            els.calloutOverlay.classList.add("hidden");
+            els.calloutBurst.innerHTML = "";
+            state.calloutTimer = null;
+        }, ms);
+    };
     if (customGif) {
         els.calloutOverlay.classList.add("custom-gif");
         els.calloutBurst.className = "callout-gif-wrap";
-        // Cache-bust query ensures animated GIF plays from frame 0 each time
-        els.calloutBurst.innerHTML = `<img class="callout-gif" src="${customGif}?t=${Date.now()}" alt="${escapeHtml(callout)}" />`;
+        // Cut cleanly during the final hold frame before the GIF loops back to frame 0
+        const durationMs = callout === "TAKE_THAT" ? 760 : 660;
+        const img = document.createElement("img");
+        img.className = "callout-gif";
+        img.alt = callout;
+        img.onload = () => hideAfter(durationMs);
+        img.onerror = () => hideAfter(durationMs);
+        img.src = `${customGif}?t=${Date.now()}`;
+        els.calloutBurst.replaceChildren(img);
+        els.calloutOverlay.classList.remove("hidden");
+        // Safety fallback in case onload never fires
+        hideAfter(durationMs + 400);
     } else {
         els.calloutOverlay.classList.remove("custom-gif");
         const labels = {
@@ -365,12 +384,9 @@ function triggerCallout(callout) {
         };
         els.calloutBurst.textContent = labels[callout] || callout;
         els.calloutBurst.className = `callout-burst ${callout}`;
+        els.calloutOverlay.classList.remove("hidden");
+        hideAfter(750);
     }
-    els.calloutOverlay.classList.remove("hidden");
-    state.calloutTimer = setTimeout(() => {
-        els.calloutOverlay.classList.add("hidden");
-        state.calloutTimer = null;
-    }, 850);
 }
 
 function finishTypingNow() {
