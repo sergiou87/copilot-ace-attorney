@@ -83,9 +83,10 @@ export class CourtAudio {
         osc.stop(t + 0.038);
     }
 
-    playSfx(name) {
+    playSfx(name, role = "defense") {
         if (!this.sfxEnabled || !name) return;
-        const customUrl = this.manifest?.sounds?.[name];
+        const roleKey = `${name}_${role}`;
+        const customUrl = this.manifest?.sounds?.[roleKey] || this.manifest?.sounds?.[name];
         if (customUrl) {
             this.playCustomAudio(customUrl, 0.8);
             return;

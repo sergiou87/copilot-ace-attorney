@@ -83,6 +83,16 @@ function renderPenalty() {
 function renderAssetBadge() {
     const m = state.assetManifest;
     if (!m) return;
+    if (m.fontUrl) {
+        let styleEl = document.getElementById("custom-court-font");
+        if (!styleEl) {
+            styleEl = document.createElement("style");
+            styleEl.id = "custom-court-font";
+            document.head.appendChild(styleEl);
+        }
+        styleEl.textContent = `@font-face { font-family: "Igiari"; src: url("${m.fontUrl}"); font-display: swap; }
+            .dialogue-text, .nameplate { font-family: "Igiari", var(--font-sans, sans-serif); }`;
+    }
     if (m.customPackActive) {
         els.btnAssets.textContent = `Custom Pack (${m.count})`;
         els.btnAssets.classList.add("custom");
@@ -119,11 +129,12 @@ function escapeHtml(s) {
 
 function renderCharacter(role, pose, talking) {
     const customChar = state.assetManifest?.characters?.[role];
-    const customUrl = customChar
-        ? (talking && customChar.talking) || customChar[pose] || customChar.normal || Object.values(customChar)[0]
+    const poseEntry = customChar ? (customChar[pose] || customChar.normal || Object.values(customChar)[0]) : null;
+    const customUrl = poseEntry
+        ? (typeof poseEntry === "string" ? poseEntry : (talking ? poseEntry.talking : poseEntry.idle))
         : null;
 
-    els.characterSlot.className = `character-slot pose-${pose || "normal"}`;
+    els.characterSlot.className = `character-slot pose-${pose || "normal"}` + (customUrl ? " custom-pack" : "");
     if (customUrl) {
         const existing = els.characterSlot.querySelector("img.custom-sprite");
         if (existing && existing.getAttribute("src") === customUrl) return;
@@ -160,19 +171,26 @@ function triggerCallout(callout) {
         els.calloutOverlay.classList.add("hidden");
         return;
     }
-    const labels = {
-        OBJECTION: "OBJECTION!",
-        HOLD_IT: "HOLD IT!",
-        TAKE_THAT: "TAKE THAT!",
-        GUILTY: "GUILTY!",
-        NOT_GUILTY: "NOT GUILTY!",
-    };
-    els.calloutBurst.textContent = labels[callout] || callout;
-    els.calloutBurst.className = `callout-burst ${callout}`;
+    const customGif = state.assetManifest?.callouts?.[callout];
+    if (customGif) {
+        els.calloutBurst.className = "callout-gif-wrap";
+        // Cache-bust query ensures animated GIF plays from frame 0 each time
+        els.calloutBurst.innerHTML = `<img class="callout-gif" src="${customGif}?t=${Date.now()}" alt="${escapeHtml(callout)}" />`;
+    } else {
+        const labels = {
+            OBJECTION: "OBJECTION!",
+            HOLD_IT: "HOLD IT!",
+            TAKE_THAT: "TAKE THAT!",
+            GUILTY: "GUILTY!",
+            NOT_GUILTY: "NOT GUILTY!",
+        };
+        els.calloutBurst.textContent = labels[callout] || callout;
+        els.calloutBurst.className = `callout-burst ${callout}`;
+    }
     els.calloutOverlay.classList.remove("hidden");
     setTimeout(() => {
         els.calloutOverlay.classList.add("hidden");
-    }, 760);
+    }, 850);
 }
 
 function finishTypingNow() {
@@ -208,9 +226,10 @@ function showBeat(index) {
     els.beatCounter.textContent = `${index + 1} / ${state.beats.length}`;
     els.stage.dataset.role = role;
 
-    // Optional custom background
+    // Optional custom background (authentic courtroom art already includes the bench/desk)
     const customBg = state.assetManifest?.backgrounds?.[role];
     els.bgLayer.style.backgroundImage = customBg ? `url("${customBg}")` : "";
+    els.stage.classList.toggle("has-custom-bg", Boolean(customBg));
 
     // Speedlines on dramatic poses/callouts
     const dramatic = Boolean(beat.callout || beat.pose === "pointing" || beat.pose === "deskslam");
@@ -236,7 +255,7 @@ function showBeat(index) {
     if (beat.shake) triggerShake();
     if (beat.flash) triggerFlash(beat.flash);
     if (beat.callout) triggerCallout(beat.callout);
-    if (beat.sfx) audio.playSfx(beat.sfx);
+    if (beat.sfx) audio.playSfx(beat.sfx, role);
     if (beat.bgmMood && audio.bgmEnabled && beat.bgmMood !== audio.bgmMood) {
         audio.startBgm(beat.bgmMood);
     }
@@ -245,10 +264,11 @@ function showBeat(index) {
     state.currentFullText = beat.text || "";
     state.isTyping = true;
     state.mouthOpen = true;
-    renderCharacter(role, beat.pose, true);
-
     const isThought = beat.style === "thought";
-    if (!isThought) {
+    renderCharacter(role, beat.pose, !isThought);
+
+    const hasCustomChar = Boolean(state.assetManifest?.characters?.[role]);
+    if (!isThought && !hasCustomChar) {
         state.mouthTimer = setInterval(() => {
             if (!state.isTyping) return;
             state.mouthOpen = !state.mouthOpen;
@@ -431,7 +451,7 @@ function connectEvents() {
         renderPenalty();
         renderAssetBadge();
         if (state.beats.length > 0) {
-            showBeat(Math.max(0, state.beats.length - 1));
+            showBeat(0);
         }
     });
 
