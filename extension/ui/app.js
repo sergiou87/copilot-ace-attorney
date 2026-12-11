@@ -480,7 +480,7 @@ function showBeat(index) {
     if (beat.shake) triggerShake();
     if (beat.flash) triggerFlash(beat.flash);
     if (beat.callout) triggerCallout(beat.callout);
-    const calloutSfxMap = { OBJECTION: "objection", HOLD_IT: "holdit", TAKE_THAT: "takethat" };
+    const calloutSfxMap = { OBJECTION: "objection", HOLD_IT: "holdit", TAKE_THAT: "takethat", GUILTY: "guilty" };
     const calloutSfx = beat.callout ? calloutSfxMap[beat.callout] : null;
     if (calloutSfx) audio.playSfx(calloutSfx, role);
     if (beat.sfx && beat.sfx !== calloutSfx) audio.playSfx(beat.sfx, role);

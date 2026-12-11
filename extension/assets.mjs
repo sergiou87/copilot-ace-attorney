@@ -224,6 +224,12 @@ export function scanAssetPack(extensionDir) {
         OBJECTION: [/^objection$/],
         HOLD_IT: [/^holdit$/, /^hold[_-]?it$/],
         TAKE_THAT: [/^takethat$/, /^take[_-]?that$/],
+        GUILTY: [/^guilty$/],
+        NOT_GUILTY: [/^notguilty$/, /^not[_-]?guilty$/],
+        GOTCHA: [/^gotcha$/],
+        EUREKA: [/^eureka$/],
+        SILENCE: [/^silence$/],
+        OVERRULED: [/^overruled$/],
     };
     for (const [key, patterns] of Object.entries(calloutPatterns)) {
         const hit = findFileByPatterns(calloutPool, patterns);
