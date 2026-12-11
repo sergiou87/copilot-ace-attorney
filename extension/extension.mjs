@@ -6,15 +6,18 @@ import { createReadStream, existsSync, mkdirSync, readFileSync, statSync, writeF
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CanvasError, createCanvas, joinSession } from "@microsoft/copilot-sdk/extension";
-import { createDemoTrial, eventToBeats, makeBeat } from "./director.mjs";
+import { buildEvidenceBeat, createDemoTrial, eventToBeats, extractToolEvidence, makeBeat } from "./director.mjs";
 import { getMimeType, resolveAssetsDir, resolveSafeAssetPath, scanAssetPack } from "./assets.mjs";
 
 const EXTENSION_DIR = dirname(fileURLToPath(import.meta.url));
 const UI_DIR = join(EXTENSION_DIR, "ui");
 
 const MAX_BEATS = 200;
+const EVIDENCE_BATCH_MS = 1200;
 const servers = new Map(); // instanceId -> { server, url, sseClients }
 const allSseClients = new Set();
+let pendingEvidence = [];
+let evidenceFlushTimer = null;
 
 const trialState = {
     beats: [],
@@ -85,6 +88,11 @@ function pushBeats(newBeats) {
 }
 
 function clearTrial() {
+    if (evidenceFlushTimer) {
+        clearTimeout(evidenceFlushTimer);
+        evidenceFlushTimer = null;
+    }
+    pendingEvidence = [];
     trialState.beats = [];
     trialState.penalty = trialState.maxPenalty;
     savePersistedState();
@@ -468,8 +476,40 @@ const WATCHED_EVENTS = [
     "session.task_complete",
 ];
 
+// Group consecutive tool.execution_start events into a single exhibit beat
+function flushPendingEvidence() {
+    if (evidenceFlushTimer) {
+        clearTimeout(evidenceFlushTimer);
+        evidenceFlushTimer = null;
+    }
+    if (!pendingEvidence.length) return;
+    const batch = pendingEvidence;
+    pendingEvidence = [];
+    const lastBeat = trialState.beats[trialState.beats.length - 1];
+    const isFollowUp = lastBeat?.kind === "evidence";
+    const beat = buildEvidenceBeat(batch, isFollowUp);
+    if (beat) pushBeats([beat]);
+}
+
+function queueToolEvidence(event) {
+    const item = extractToolEvidence(event);
+    if (!item) return;
+    pendingEvidence.push(item);
+    if (evidenceFlushTimer) clearTimeout(evidenceFlushTimer);
+    evidenceFlushTimer = setTimeout(flushPendingEvidence, EVIDENCE_BATCH_MS);
+}
+
 for (const eventType of WATCHED_EVENTS) {
     session.on(eventType, (event) => {
+        if (eventType === "tool.execution_start") {
+            queueToolEvidence(event);
+            return;
+        }
+        // Successful tool completions stay quiet so consecutive tool calls keep batching
+        if (eventType === "tool.execution_complete" && event?.data?.success !== false) {
+            return;
+        }
+        flushPendingEvidence();
         const beats = eventToBeats(event, trialState);
         if (beats.length) {
             pushBeats(beats);

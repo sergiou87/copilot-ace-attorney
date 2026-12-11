@@ -92,6 +92,65 @@ export function makeBeat(fields) {
     };
 }
 
+export function buildEvidenceBeat(items, isFollowUp = false) {
+    if (!items || !items.length) return null;
+    const uniqueDetails = [];
+    const seen = new Set();
+    for (const item of items) {
+        const key = `${item.toolName}:${item.summary}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        uniqueDetails.push(item);
+    }
+    const count = uniqueDetails.length;
+    const first = uniqueDetails[0];
+    const preview = uniqueDetails.slice(0, 3).map((i) => i.summary).join(", ");
+    const extra = count > 3 ? ` (+${count - 3} more)` : "";
+    const detailStr = `${preview}${extra}`;
+
+    const icon = count === 1
+        ? first.icon
+        : uniqueDetails.some((i) => i.toolName === "edit" || i.toolName === "create")
+            ? "📝"
+            : uniqueDetails.some((i) => i.toolName === "bash")
+                ? "⚡"
+                : "📁";
+
+    const title = count === 1 ? first.toolName.toUpperCase() : `${count} EXHIBITS`;
+    const text = count === 1
+        ? (isFollowUp
+            ? `Entering another exhibit into the record: "${first.summary}".`
+            : `Your Honor! The defense presents exhibit "${first.summary}" to the court!`)
+        : (isFollowUp
+            ? `Adding ${count} more exhibits to the record: ${detailStr}.`
+            : `Your Honor! The defense submits ${count} exhibits at once: ${detailStr}!`);
+
+    return makeBeat({
+        role: "defense",
+        speaker: "Copilot",
+        kind: "evidence",
+        pose: isFollowUp ? "confident" : "pointing",
+        callout: isFollowUp ? null : "TAKE_THAT",
+        sfx: isFollowUp ? "evidence" : "evidence",
+        flash: isFollowUp ? null : "white",
+        evidence: {
+            title,
+            detail: detailStr,
+            icon,
+        },
+        text,
+    });
+}
+
+export function extractToolEvidence(event) {
+    const data = event?.data || {};
+    const toolName = data.toolName || "tool";
+    if (toolName === "invoke_canvas_action" || toolName === "open_canvas") return null;
+    const summary = summarizeToolArgs(toolName, data.arguments);
+    const icon = toolName === "bash" ? "⚡" : toolName === "edit" || toolName === "create" ? "📝" : "🔍";
+    return { toolName, summary, icon };
+}
+
 export function eventToBeats(event, state = {}) {
     const type = event?.type;
     const data = event?.data || {};
@@ -177,23 +236,9 @@ export function eventToBeats(event, state = {}) {
         }
 
         case "tool.execution_start": {
-            const toolName = data.toolName || "tool";
-            if (toolName === "invoke_canvas_action" || toolName === "open_canvas") break;
-            const summary = summarizeToolArgs(toolName, data.arguments);
-            beats.push(makeBeat({
-                role: "defense",
-                speaker: "Copilot",
-                pose: "pointing",
-                callout: "TAKE_THAT",
-                sfx: "evidence",
-                flash: "white",
-                evidence: {
-                    title: toolName.toUpperCase(),
-                    detail: summary,
-                    icon: toolName === "bash" ? "⚡" : toolName === "edit" || toolName === "create" ? "📝" : "🔍",
-                },
-                text: `Your Honor! The defense presents exhibit "${summary}" to the court!`,
-            }));
+            const item = extractToolEvidence(event);
+            if (!item) break;
+            beats.push(buildEvidenceBeat([item], false));
             break;
         }
 
