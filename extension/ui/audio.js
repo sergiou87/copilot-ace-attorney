@@ -11,6 +11,7 @@ export class CourtAudio {
         this.bgmTimer = null;
         this.bgmStep = 0;
         this.customBgmAudio = null;
+        this.customBgmUrl = null;
         this.lastBlipAt = 0;
     }
 
@@ -185,24 +186,42 @@ export class CourtAudio {
         }
         if (this.customBgmAudio) {
             this.customBgmAudio.pause();
+            this.customBgmAudio.src = "";
             this.customBgmAudio = null;
+            this.customBgmUrl = null;
         }
     }
 
     startBgm(mood = "trial") {
         this.bgmMood = mood || "trial";
-        this.stopBgm();
-        if (!this.bgmEnabled) return;
+        if (!this.bgmEnabled) {
+            this.stopBgm();
+            return;
+        }
 
         const customTrack = this.manifest?.music?.[this.bgmMood] || this.manifest?.music?.trial;
         if (customTrack) {
+            if (this.customBgmAudio && this.customBgmUrl === customTrack && !this.customBgmAudio.paused) {
+                return;
+            }
+            this.stopBgm();
             const audio = new Audio(customTrack);
             audio.loop = true;
+            audio.preload = "auto";
             audio.volume = 0.25;
+            audio.addEventListener("ended", () => {
+                if (this.bgmEnabled && this.customBgmAudio === audio) {
+                    audio.currentTime = 0;
+                    audio.play().catch(() => {});
+                }
+            });
             audio.play().catch(() => {});
             this.customBgmAudio = audio;
+            this.customBgmUrl = customTrack;
             return;
         }
+
+        this.stopBgm();
 
         // Original synthesized retro courtroom chiptune loop
         const patterns = {

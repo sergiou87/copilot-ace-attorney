@@ -1,6 +1,6 @@
 // Maps Copilot CLI session events into Ace Attorney courtroom beats.
 
-const MAX_BOX_CHARS = 155;
+const MAX_BOX_CHARS = 115;
 
 const OBJECTION_RE = /\b(no|wrong|nope|wait|hold on|actually|error|bug|fail|failed|broken|crash|don't|do not|stop|incorrect|contradiction|lie|objection)\b/i;
 const HOLD_IT_RE = /(\?|why|how|what if|are you sure|wait a|explain|clarify|hold it)/i;

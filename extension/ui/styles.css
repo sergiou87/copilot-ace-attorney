@@ -802,7 +802,7 @@ html, body {
     width: 100%;
     height: 25cqw;
     min-height: 0;
-    padding: 2.8cqw 7.5cqw 2cqw 3.8cqw;
+    padding: 2.2cqw 7.2cqw 2cqw 3.5cqw;
     background-color: transparent;
     background-image: var(--mainbox-bg);
     background-size: 100% 100%;
@@ -816,8 +816,8 @@ html, body {
 }
 
 .stage.has-v4-textbox .dialogue-text {
-    font-size: 4.8cqw;
-    line-height: 1.24;
+    font-size: 4.3cqw;
+    line-height: 1.2;
     font-weight: 400;
     text-shadow: 0.4cqw 0.4cqw 0 rgba(0, 0, 0, 0.95);
 }

@@ -315,9 +315,19 @@ function showBeat(index) {
         els.evidenceCard.classList.add("hidden");
     }
 
-    // Nameplate + text styling
+    // Nameplate + text styling (auto-fit font size so text never clips at bottom of DS box)
     els.nameplate.textContent = beat.speaker || "Court";
     els.dialogueText.className = "dialogue-text" + (beat.style === "thought" ? " thought" : beat.style === "testimony" ? " testimony" : "");
+    els.dialogueText.style.fontSize = "";
+    const fullForMeasure = beat.text || "...";
+    els.dialogueText.textContent = fullForMeasure;
+    if (els.stage.classList.contains("has-v4-textbox") || els.stage.classList.contains("has-custom-textbox")) {
+        let sizeCqw = 4.3;
+        while (els.dialogueBox.scrollHeight > els.dialogueBox.clientHeight + 1 && sizeCqw > 2.8) {
+            sizeCqw = Math.round((sizeCqw - 0.25) * 100) / 100;
+            els.dialogueText.style.fontSize = `${sizeCqw}cqw`;
+        }
+    }
     els.dialogueText.textContent = "";
     els.continueArrow.classList.add("hidden");
 

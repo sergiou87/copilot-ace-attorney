@@ -2,7 +2,7 @@
 // Turns live Copilot agent conversations into a real-time courtroom trial.
 
 import { createServer } from "node:http";
-import { createReadStream, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createReadStream, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CanvasError, createCanvas, joinSession } from "@microsoft/copilot-sdk/extension";
@@ -148,7 +148,7 @@ async function startServer(instanceId) {
             return;
         }
 
-        // Optional local custom asset pack files
+        // Optional local custom asset pack files (with Range support for reliable HTML5 audio looping)
         if (req.method === "GET" && pathname.startsWith("/assets/")) {
             const assetsDir = resolveAssetsDir(EXTENSION_DIR);
             const filePath = resolveSafeAssetPath(assetsDir, pathname);
@@ -157,7 +157,36 @@ async function startServer(instanceId) {
                 res.end("Not found");
                 return;
             }
-            res.writeHead(200, { "Content-Type": getMimeType(filePath), "Cache-Control": "public, max-age=60" });
+            const mime = getMimeType(filePath);
+            const totalSize = statSync(filePath).size;
+            const range = req.headers.range;
+            if (range) {
+                const m = /^bytes=(\d*)-(\d*)$/.exec(range);
+                if (m) {
+                    const start = m[1] ? parseInt(m[1], 10) : 0;
+                    const end = m[2] ? Math.min(parseInt(m[2], 10), totalSize - 1) : totalSize - 1;
+                    if (start <= end && start < totalSize) {
+                        res.writeHead(206, {
+                            "Content-Type": mime,
+                            "Accept-Ranges": "bytes",
+                            "Content-Range": `bytes ${start}-${end}/${totalSize}`,
+                            "Content-Length": end - start + 1,
+                            "Cache-Control": "public, max-age=60",
+                        });
+                        createReadStream(filePath, { start, end }).pipe(res);
+                        return;
+                    }
+                }
+                res.writeHead(416, { "Content-Range": `bytes */${totalSize}` });
+                res.end();
+                return;
+            }
+            res.writeHead(200, {
+                "Content-Type": mime,
+                "Accept-Ranges": "bytes",
+                "Content-Length": totalSize,
+                "Cache-Control": "public, max-age=60",
+            });
             createReadStream(filePath).pipe(res);
             return;
         }
