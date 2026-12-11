@@ -227,6 +227,29 @@ html, body {
     animation: speedScroll 0.22s linear infinite;
 }
 
+.speedlines.custom-action {
+    inset: 0;
+    background-size: auto 100%;
+    background-repeat: repeat-x;
+    background-position: 0 0;
+    image-rendering: pixelated;
+    z-index: 1;
+}
+
+.stage[data-role="prosecution"] .speedlines.custom-action {
+    transform: scaleX(-1);
+}
+
+.speedlines.custom-action.active {
+    opacity: 1;
+    animation: actionBgScroll 0.28s linear infinite;
+}
+
+@keyframes actionBgScroll {
+    from { background-position-x: 0; }
+    to { background-position-x: -300cqw; }
+}
+
 @keyframes speedScroll {
     from { transform: translateX(0); }
     to { transform: translateX(-68px); }
@@ -666,6 +689,16 @@ html, body {
     background-repeat: no-repeat;
 }
 
+.stage.has-panoramic-bg .bg-layer {
+    image-rendering: pixelated;
+    background-size: auto 100%;
+    background-repeat: no-repeat;
+    transition: background-position 0.34s cubic-bezier(.22,1,.36,1);
+}
+.stage.has-panoramic-bg[data-role="defense"] .bg-layer { background-position: 0% 0%; }
+.stage.has-panoramic-bg[data-role="witness"] .bg-layer { background-position: 50% 0%; }
+.stage.has-panoramic-bg[data-role="prosecution"] .bg-layer { background-position: 100% 0%; }
+
 .stage.has-custom-bg .desk-layer {
     display: none;
 }
@@ -694,11 +727,114 @@ html, body {
     transform: scaleX(-1);
 }
 
+.desk-prop.full-frame.role-defense {
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    transform: none;
+}
+
+.desk-prop.full-frame.role-prosecution {
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    transform: scaleX(-1);
+}
+
 .desk-prop.role-witness {
     left: 0;
     bottom: 0;
     width: 100%;
     height: auto;
+}
+
+.desk-prop.centered.role-witness {
+    top: 0;
+    bottom: 0;
+    left: 12.5%;
+    width: 75%;
+    height: 100%;
+}
+
+/* Authentic 9-slice DS textbox (assetsv4: mainbox.png 256x64 + dynamic nametag + arrow.gif) */
+.stage.has-v4-textbox .dialogue-wrap {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    margin: 0;
+    z-index: 6;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    pointer-events: none;
+}
+
+.stage.has-v4-textbox .textbox-bg {
+    display: none !important;
+}
+
+.stage.has-v4-textbox .nameplate {
+    display: inline-flex;
+    align-items: center;
+    height: 5.5cqw;
+    margin-left: 0.4cqw;
+    padding: 0 2.4cqw;
+    border: none !important;
+    border-radius: 0;
+    background-color: transparent !important;
+    background-image: var(--nametag-left), var(--nametag-right), var(--nametag-center);
+    background-position: left center, right center, 1.2cqw center;
+    background-size: 1.2cqw 100%, 1.2cqw 100%, calc(100% - 2.4cqw) 100%;
+    background-repeat: no-repeat;
+    image-rendering: pixelated;
+    font-family: "AceName", "Igiari", var(--font-sans, sans-serif);
+    font-size: 3.1cqw;
+    font-weight: 400;
+    letter-spacing: 0.04em;
+    color: #ffffff;
+    text-shadow: 0.3cqw 0.3cqw 0 rgba(0, 0, 0, 0.9);
+    line-height: 1;
+}
+
+.stage.has-v4-textbox .dialogue-box {
+    position: relative;
+    width: 100%;
+    height: 25cqw;
+    min-height: 0;
+    padding: 2.8cqw 7.5cqw 2cqw 3.8cqw;
+    background-color: transparent;
+    background-image: var(--mainbox-bg);
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+    image-rendering: pixelated;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    pointer-events: auto;
+    overflow: hidden;
+}
+
+.stage.has-v4-textbox .dialogue-text {
+    font-size: 4.8cqw;
+    line-height: 1.24;
+    font-weight: 400;
+    text-shadow: 0.4cqw 0.4cqw 0 rgba(0, 0, 0, 0.95);
+}
+
+.stage.has-v4-textbox .continue-arrow {
+    right: 2.2%;
+    bottom: 10%;
+    width: 5.2%;
+    height: auto;
+    animation: none;
+}
+
+.stage.has-v4-textbox .continue-arrow img {
+    width: 100%;
+    height: auto;
+    image-rendering: pixelated;
+    display: block;
 }
 
 .character-slot.custom-pack {

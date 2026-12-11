@@ -85,15 +85,22 @@ function renderPenalty() {
 function renderAssetBadge() {
     const m = state.assetManifest;
     if (!m) return;
-    if (m.fontUrl) {
+    if (m.fontUrl || m.nameFontUrl) {
         let styleEl = document.getElementById("custom-court-font");
         if (!styleEl) {
             styleEl = document.createElement("style");
             styleEl.id = "custom-court-font";
             document.head.appendChild(styleEl);
         }
-        styleEl.textContent = `@font-face { font-family: "Igiari"; src: url("${m.fontUrl}"); font-display: swap; }
-            .dialogue-text, .nameplate { font-family: "Igiari", var(--font-sans, sans-serif); }`;
+        let css = "";
+        if (m.fontUrl) {
+            css += `@font-face { font-family: "Igiari"; src: url("${m.fontUrl}"); font-display: swap; }
+                .dialogue-text, .nameplate { font-family: "Igiari", var(--font-sans, sans-serif); }`;
+        }
+        if (m.nameFontUrl) {
+            css += `@font-face { font-family: "AceName"; src: url("${m.nameFontUrl}"); font-display: swap; }`;
+        }
+        styleEl.textContent = css;
     }
     if (m.customPackActive) {
         els.btnAssets.textContent = `Custom Pack (${m.count})`;
@@ -106,17 +113,40 @@ function renderAssetBadge() {
     }
     els.stage.classList.toggle("ds-frame", Boolean(m.customPackActive));
 
-    const textboxUrl = m.ui?.textbox;
-    els.stage.classList.toggle("has-custom-textbox", Boolean(textboxUrl));
-    if (textboxUrl) {
-        els.textboxBg.src = textboxUrl;
-        els.textboxBg.classList.remove("hidden");
+    // Action speedlines background (bg_action.png)
+    const actionBg = m.backgrounds?.action;
+    if (actionBg) {
+        els.speedlines.classList.add("custom-action");
+        els.speedlines.style.backgroundImage = `url("${actionBg}")`;
     } else {
-        els.textboxBg.classList.add("hidden");
+        els.speedlines.classList.remove("custom-action");
+        els.speedlines.style.backgroundImage = "";
     }
 
-    if (m.ui?.arrow) {
-        els.continueArrow.innerHTML = `<img src="${m.ui.arrow}" alt="next" />`;
+    // Prefer v4 9-slice textbox (mainbox + nametag_left/center/right) over static textbox4.png
+    const ui = m.ui || {};
+    const hasV4Textbox = Boolean(ui.mainbox && ui.nametagLeft && ui.nametagCenter && ui.nametagRight);
+    els.stage.classList.toggle("has-v4-textbox", hasV4Textbox);
+    if (hasV4Textbox) {
+        els.stage.style.setProperty("--mainbox-bg", `url("${ui.mainbox}")`);
+        els.stage.style.setProperty("--nametag-left", `url("${ui.nametagLeft}")`);
+        els.stage.style.setProperty("--nametag-center", `url("${ui.nametagCenter}")`);
+        els.stage.style.setProperty("--nametag-right", `url("${ui.nametagRight}")`);
+        els.stage.classList.remove("has-custom-textbox");
+        els.textboxBg.classList.add("hidden");
+    } else {
+        const textboxUrl = ui.textbox;
+        els.stage.classList.toggle("has-custom-textbox", Boolean(textboxUrl));
+        if (textboxUrl) {
+            els.textboxBg.src = textboxUrl;
+            els.textboxBg.classList.remove("hidden");
+        } else {
+            els.textboxBg.classList.add("hidden");
+        }
+    }
+
+    if (ui.arrow) {
+        els.continueArrow.innerHTML = `<img src="${ui.arrow}" alt="next" />`;
     } else {
         els.continueArrow.textContent = "▼";
     }
@@ -246,21 +276,27 @@ function showBeat(index) {
     els.beatCounter.textContent = `${index + 1} / ${state.beats.length}`;
     els.stage.dataset.role = role;
 
-    // Optional custom background + foreground desk/witness stand prop
-    const customBg = state.assetManifest?.backgrounds?.[role];
+    // Optional custom background (panoramic bg_main.png for defense/witness/prosecution, or per-role PNG)
+    const bgs = state.assetManifest?.backgrounds || {};
+    const usePanoramic = Boolean(bgs.panoramic && role !== "judge");
+    const customBg = usePanoramic ? bgs.panoramic : bgs[role];
     els.bgLayer.style.backgroundImage = customBg ? `url("${customBg}")` : "";
     els.stage.classList.toggle("has-custom-bg", Boolean(customBg));
+    els.stage.classList.toggle("has-panoramic-bg", usePanoramic);
 
     const ui = state.assetManifest?.ui || {};
     let propUrl = null;
+    let propExtra = "";
     if ((role === "defense" || role === "prosecution") && ui.defenseBench) {
         propUrl = ui.defenseBench;
+        if (ui.benchFullFrame) propExtra = " full-frame";
     } else if (role === "witness" && ui.witnessStand) {
         propUrl = ui.witnessStand;
+        if (ui.witnessStandCentered) propExtra = " centered";
     }
     if (propUrl && customBg) {
         els.deskProp.src = propUrl;
-        els.deskProp.className = `desk-prop role-${role}`;
+        els.deskProp.className = `desk-prop role-${role}${propExtra}`;
     } else {
         els.deskProp.className = "desk-prop hidden";
     }

@@ -64,7 +64,7 @@ export function resolveAssetsDir(extensionDir) {
             if (statSync(child).isDirectory()) {
                 const sub = safeReaddir(child);
                 const looksLikePackRoot = sub.some((s) =>
-                    /^(sprites-|characters|character|backgrounds|music|sounds|sfx|defenseempty\.png)/i.test(s)
+                    /^(sprites-|characters|character|backgrounds|bg|fg|exclamations|textbox|music|sounds|sound|sfx|defenseempty\.png)/i.test(s)
                 );
                 if (looksLikePackRoot) return child;
             }
@@ -111,10 +111,10 @@ function pickPosePair(files, aliases, excludePrefix = null) {
         const matches = pool.filter((f) => f.lower.includes(alias));
         if (!matches.length) continue;
 
-        const idle = matches.find((f) => f.lower.endsWith("(a)"))
-            || matches.find((f) => !f.lower.endsWith("(b)"))
+        const idle = matches.find((f) => f.lower.endsWith("-idle") || f.lower.endsWith("(a)"))
+            || matches.find((f) => !f.lower.endsWith("-talk") && !f.lower.endsWith("(b)"))
             || matches[0];
-        const talking = matches.find((f) => f.lower.endsWith("(b)"))
+        const talking = matches.find((f) => f.lower.endsWith("-talk") || f.lower.endsWith("(b)"))
             || idle;
 
         return { idle: idle.name, talking: talking.name };
@@ -142,6 +142,7 @@ export function scanAssetPack(extensionDir) {
         music: {},
         sounds: {},
         fontUrl: null,
+        nameFontUrl: null,
         count: 0,
     };
 
@@ -190,18 +191,20 @@ export function scanAssetPack(extensionDir) {
         }
     }
 
-    // 2. Backgrounds: assets/backgrounds/ or root files (defenseempty.png, prosecutorempty.png, judgestand.png, witnessempty.png)
-    const bgDir = join(assetsDir, "backgrounds");
-    const bgPool = existsSync(bgDir)
+    // 2. Backgrounds: assets/bg/, assets/backgrounds/, or root files
+    const bgDir = [join(assetsDir, "bg"), join(assetsDir, "backgrounds")].find((d) => existsSync(d));
+    const bgPool = bgDir
         ? listFiles(bgDir, IMAGE_EXTS).map((f) => ({ ...f, dir: bgDir }))
         : rootImages.map((f) => ({ ...f, dir: assetsDir }));
 
     const bgPatterns = {
+        panoramic: [/^bg_main$/],
+        action: [/^bg_action$/],
         defense: ["defenseempty", /^defense$/],
         prosecution: ["prosecutorempty", /^prosecution$/, /^prosecutor$/],
-        judge: ["judgestand", /^judge$/],
+        judge: [/^bg_judge$/, "judgestand", /^judge$/],
         witness: ["witnessempty", "witness_stand", /^witness$/],
-        wide: ["courtroomoverview", "courtroom_clean", /^wide$/],
+        wide: [/^bg_court$/, "courtroomoverview", "courtroom_clean", /^wide$/],
     };
     for (const [role, patterns] of Object.entries(bgPatterns)) {
         const hit = findFileByPatterns(bgPool, patterns);
@@ -211,47 +214,64 @@ export function scanAssetPack(extensionDir) {
         }
     }
 
-    // 3. Callout GIFs (objection.gif, holdit.gif, takethat.gif)
+    // 3. Callout GIFs (exclamations/ or root: objection.gif, holdit.gif, takethat.gif)
+    const exclamDir = join(assetsDir, "exclamations");
+    const calloutPool = existsSync(exclamDir)
+        ? listFiles(exclamDir, IMAGE_EXTS).map((f) => ({ ...f, dir: exclamDir }))
+        : rootImages.map((f) => ({ ...f, dir: assetsDir }));
+
     const calloutPatterns = {
         OBJECTION: [/^objection$/],
         HOLD_IT: [/^holdit$/, /^hold[_-]?it$/],
         TAKE_THAT: [/^takethat$/, /^take[_-]?that$/],
     };
     for (const [key, patterns] of Object.entries(calloutPatterns)) {
-        const hit = findFileByPatterns(rootImages, patterns);
+        const hit = findFileByPatterns(calloutPool, patterns);
         if (hit) {
-            manifest.callouts[key] = toAssetUrl(assetsDir, join(assetsDir, hit.name));
+            manifest.callouts[key] = toAssetUrl(assetsDir, join(hit.dir, hit.name));
             manifest.count++;
         }
     }
 
-    // 3b. DS UI & foreground desk props (textbox4.png, arrow.png, defense bench, witness_stand.png)
-    const uiPatterns = {
-        textbox: [/^textbox\d*$/, /textbox/],
-        arrow: [/^arrow$/],
-        defenseBench: [/defense\s*bench/, /defensedesk/],
-        witnessStand: [/^witness_stand$/, /witnessdesk/],
-    };
-    for (const [key, patterns] of Object.entries(uiPatterns)) {
-        const hit = findFileByPatterns(rootImages, patterns);
+    // 3b. DS UI & foreground desk props (fg/, textbox/, or root)
+    const fgDir = join(assetsDir, "fg");
+    const tbDir = join(assetsDir, "textbox");
+    const fgPool = existsSync(fgDir) ? listFiles(fgDir, IMAGE_EXTS).map((f) => ({ ...f, dir: fgDir })) : [];
+    const tbPool = existsSync(tbDir) ? listFiles(tbDir, IMAGE_EXTS).map((f) => ({ ...f, dir: tbDir })) : [];
+    const rootPool = rootImages.map((f) => ({ ...f, dir: assetsDir }));
+
+    const uiSpecs = [
+        ["mainbox", tbPool, [/^mainbox$/]],
+        ["nametagLeft", tbPool, [/^nametag_left$/]],
+        ["nametagCenter", tbPool, [/^nametag_center$/]],
+        ["nametagRight", tbPool, [/^nametag_right$/]],
+        ["textbox", rootPool, [/^textbox\d*$/, /textbox/]],
+        ["arrow", [...tbPool, ...rootPool], [/^arrow$/]],
+        ["defenseBench", [...fgPool, ...rootPool], [/^pr_bench$/, /^aj_bench_left$/, /defense\s*bench/, /defensedesk/]],
+        ["witnessStand", [...fgPool, ...rootPool], [/^witness_stand$/, /witnessdesk/]],
+    ];
+    for (const [key, pool, patterns] of uiSpecs) {
+        const hit = findFileByPatterns(pool, patterns);
         if (hit) {
-            manifest.ui[key] = toAssetUrl(assetsDir, join(assetsDir, hit.name));
+            manifest.ui[key] = toAssetUrl(assetsDir, join(hit.dir, hit.name));
+            if (key === "defenseBench" && hit.dir === fgDir) manifest.ui.benchFullFrame = true;
+            if (key === "witnessStand" && hit.dir === fgDir) manifest.ui.witnessStandCentered = true;
             manifest.count++;
         }
     }
 
-    // 4. Music: assets/music/ or root MP3s
-    const musicDir = join(assetsDir, "music");
-    const musicPool = existsSync(musicDir)
-        ? listFiles(musicDir, AUDIO_EXTS).map((f) => ({ ...f, dir: musicDir }))
+    // 4. Music: assets/music/pwr/, assets/music/, or root MP3s
+    const musicDirs = [join(assetsDir, "music", "pwr"), join(assetsDir, "music")].filter((d) => existsSync(d));
+    const musicPool = musicDirs.length
+        ? musicDirs.flatMap((d) => listFiles(d, AUDIO_EXTS).map((f) => ({ ...f, dir: d })))
         : rootAudio.map((f) => ({ ...f, dir: assetsDir }));
 
     const musicPatterns = {
-        trial: ["turnabout courtroom", "trial", "examination"],
-        lounge: ["logic and trick", "lounge", "lobby"],
-        pursuit: ["pressing pursuit", "cornered", "pursuit", "allegro"],
-        suspense: ["suspense"],
-        victory: ["won the lawsuit", "victory", "variation", "logic and trick"],
+        trial: [/^trial$/, "turnabout courtroom", "trial", "examination"],
+        lounge: [/^cross-moderato$/, "logic and trick", "lounge", "lobby"],
+        pursuit: [/^press$/, /^pursuit$/, "pressing pursuit", "cornered", "pursuit", "allegro"],
+        suspense: [/^objection$/, "suspense"],
+        victory: ["won the lawsuit", "victory", "variation", /^objection$/, "logic and trick"],
     };
     for (const [mood, patterns] of Object.entries(musicPatterns)) {
         const hit = findFileByPatterns(musicPool, patterns);
@@ -261,32 +281,36 @@ export function scanAssetPack(extensionDir) {
         }
     }
 
-    // 5. Sound effects + voice clips: assets/sounds/, assets/sfx/, assets/sfx general/, and root voice MP3s
+    // 5. Sound effects + voice clips: exclamations/, sound/, sounds/, sfx/, sfx general/, root
     const sfxDirs = rootEntries
-        .filter((e) => /^(sounds|sfx|sfx general)$/i.test(e))
+        .filter((e) => /^(exclamations|sound|sounds|sfx|sfx general)$/i.test(e))
         .map((e) => join(assetsDir, e))
         .filter((p) => {
             try { return statSync(p).isDirectory(); } catch { return false; }
         });
 
     const sfxPool = [
-        ...rootAudio.map((f) => ({ ...f, dir: assetsDir })),
         ...sfxDirs.flatMap((d) => listFiles(d, AUDIO_EXTS).map((f) => ({ ...f, dir: d }))),
+        ...rootAudio.map((f) => ({ ...f, dir: assetsDir })),
     ];
 
     const sfxPatterns = {
-        objection_defense: ["phoenix - objection", "phoenix-objection"],
-        objection_prosecution: ["edgeworth", "payne - objection"],
-        objection: [/^sfx-objection$/, /^objection$/],
-        holdit: ["holdit", "hold_it", "hold-it"],
-        takethat: ["takethat", "take_that", "take-that"],
-        deskslam: ["sfx-deskslam", "deskslam", "desk"],
-        gavel: ["sfx-gavel", "gavel"],
-        shock: ["sfx-dramapound", "sfx-realization", "sfx-stab", "shock", "damage"],
-        evidence: ["sfx-evidenceshoop", "evidence", "shoop"],
-        guilty: ["sfx-guilty", "guilty"],
-        blip_male: ["sfx-blipmale", "blip_male", "blipmale"],
-        blip_female: ["sfx-blipfemale", "blip_female", "blipfemale"],
+        objection_defense: [/^objection-phoenix$/, "phoenix - objection", "phoenix-objection"],
+        objection_prosecution: [/^objection-edgeworth$/, "edgeworth", "payne - objection"],
+        holdit_defense: [/^holdit-phoenix$/],
+        holdit_prosecution: [/^holdit-edgeworth$/],
+        takethat_defense: [/^takethat-phoenix$/],
+        takethat_prosecution: [/^takethat-edgeworth$/],
+        objection: [/^objection-generic$/, /^sfx-objection$/, /^objection$/],
+        holdit: [/^holdit-phoenix$/, "holdit", "hold_it", "hold-it"],
+        takethat: [/^takethat-phoenix$/, "takethat", "take_that", "take-that"],
+        deskslam: [/^sfx-deskslam$/, "deskslam", "desk"],
+        gavel: [/^sfx-gavel$/, "gavel"],
+        shock: [/^sfx-dramapound$/, /^sfx-realization$/, /^sfx-stab$/, "shock", "damage"],
+        evidence: [/^sfx-evidenceshoop$/, "evidence", "shoop"],
+        guilty: [/^sfx-guilty$/, "guilty"],
+        blip_male: [/^sfx-blipmale$/, "blip_male", "blipmale"],
+        blip_female: [/^sfx-blipfemale$/, "blip_female", "blipfemale"],
     };
     for (const [key, patterns] of Object.entries(sfxPatterns)) {
         const hit = findFileByPatterns(sfxPool, patterns);
@@ -296,16 +320,27 @@ export function scanAssetPack(extensionDir) {
         }
     }
 
-    // 6. Optional Ace Attorney dialogue font (igiari/Igiari.woff or .ttf)
-    const igiariDir = join(assetsDir, "igiari");
-    if (existsSync(igiariDir)) {
-        const fonts = listFiles(igiariDir, new Set([".woff2", ".woff", ".ttf", ".otf"]));
-        const preferred = fonts.find((f) => f.ext === ".woff2")
+    // 6. Optional Ace Attorney dialogue & nameplate fonts (Igiari + ace-name)
+    const fontExts = new Set([".woff2", ".woff", ".ttf", ".otf"]);
+    const igiariDir = [join(assetsDir, "textbox", "font", "igiari"), join(assetsDir, "igiari")].find((d) => existsSync(d));
+    if (igiariDir) {
+        const fonts = listFiles(igiariDir, fontExts);
+        const preferred = fonts.find((f) => f.lower === "igiari" && f.ext === ".woff2")
+            || fonts.find((f) => f.lower === "igiari" && f.ext === ".woff")
+            || fonts.find((f) => f.lower === "igiari" && f.ext === ".ttf")
             || fonts.find((f) => f.ext === ".woff")
-            || fonts.find((f) => f.ext === ".ttf")
             || fonts[0];
         if (preferred) {
             manifest.fontUrl = toAssetUrl(assetsDir, join(igiariDir, preferred.name));
+            manifest.count++;
+        }
+    }
+    const nameFontDir = [join(assetsDir, "textbox", "font", "ace-name"), join(assetsDir, "ace-name")].find((d) => existsSync(d));
+    if (nameFontDir) {
+        const fonts = listFiles(nameFontDir, fontExts);
+        const preferred = fonts.find((f) => f.lower.includes("ace-name")) || fonts[0];
+        if (preferred) {
+            manifest.nameFontUrl = toAssetUrl(assetsDir, join(nameFontDir, preferred.name));
             manifest.count++;
         }
     }
