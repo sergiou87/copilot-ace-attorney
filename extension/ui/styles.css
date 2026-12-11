@@ -1,0 +1,649 @@
+:root {
+    --status-bar-color: #111622;
+    --bg-dark: #111622;
+    --panel-bg: #182033;
+    --border-gold: #d9a441;
+    --border-dim: #2b3854;
+    --text-main: #f4f6fb;
+    --text-muted: #93a3c2;
+    --thought-blue: #7fd4ff;
+    --testimony-green: #7dff9b;
+    --danger: #e53935;
+    --accent: #3b82f6;
+}
+
+* {
+    box-sizing: border-box;
+    user-select: none;
+}
+
+html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background: var(--bg-dark);
+    color: var(--text-main);
+    font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
+    overflow: hidden;
+}
+
+.app {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    width: 100vw;
+}
+
+/* Top HUD */
+.topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 10px;
+    background: #0d121d;
+    border-bottom: 2px solid #24304a;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.topbar-left, .topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.live-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #22c55e;
+    box-shadow: 0 0 8px #22c55e;
+    flex-shrink: 0;
+}
+.live-dot.offline {
+    background: #ef4444;
+    box-shadow: none;
+}
+
+.case-title {
+    font-weight: 800;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    color: #f3c669;
+}
+
+.beat-counter {
+    font-family: var(--font-mono, monospace);
+    font-size: 11px;
+    color: var(--text-muted);
+}
+
+.penalty-bar {
+    display: flex;
+    gap: 3px;
+    align-items: center;
+}
+
+.penalty-pip {
+    width: 11px;
+    height: 11px;
+    border-radius: 2px;
+    background: linear-gradient(180deg, #4ade80, #16a34a);
+    border: 1px solid #052e16;
+    box-shadow: 0 0 4px rgba(74, 222, 128, 0.5);
+    transition: transform 0.25s ease, opacity 0.25s ease;
+}
+
+.penalty-pip.lost {
+    background: #273043;
+    box-shadow: none;
+    opacity: 0.35;
+    transform: scale(0.8);
+}
+
+.chip-btn {
+    background: #1d273d;
+    color: var(--text-main);
+    border: 1px solid #33456b;
+    border-radius: 4px;
+    padding: 3px 7px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.chip-btn:hover { background: #283654; }
+.chip-btn.custom { border-color: #22c55e; color: #86efac; }
+
+/* Stage */
+.stage-wrap {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    overflow: hidden;
+    background: #080b12;
+}
+
+.stage {
+    position: relative;
+    flex: 1;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    background: #1b2234;
+}
+
+.stage.shake {
+    animation: stageShake 0.35s cubic-bezier(.36,.07,.19,.97) both;
+}
+
+@keyframes stageShake {
+    10%, 90% { transform: translate(-4px, 2px); }
+    20%, 80% { transform: translate(6px, -3px); }
+    30%, 50%, 70% { transform: translate(-7px, 3px); }
+    40%, 60% { transform: translate(7px, -2px); }
+}
+
+/* Courtroom backgrounds per role */
+.bg-layer {
+    position: absolute;
+    inset: 0;
+    background-size: cover;
+    background-position: center;
+    transition: filter 0.2s ease;
+}
+
+.stage[data-role="defense"] .bg-layer {
+    background-image:
+        linear-gradient(180deg, rgba(17, 25, 45, 0.3) 0%, rgba(17, 25, 45, 0.05) 55%, rgba(20, 12, 6, 0.65) 100%),
+        repeating-linear-gradient(90deg, #5d3a22 0px, #5d3a22 36px, #4b2d18 36px, #4b2d18 40px);
+}
+
+.stage[data-role="prosecution"] .bg-layer {
+    background-image:
+        linear-gradient(180deg, rgba(45, 14, 24, 0.35) 0%, rgba(25, 12, 20, 0.08) 55%, rgba(20, 10, 6, 0.65) 100%),
+        repeating-linear-gradient(90deg, #5a3322 0px, #5a3322 36px, #462617 36px, #462617 40px);
+}
+
+.stage[data-role="judge"] .bg-layer {
+    background-image:
+        radial-gradient(circle at 50% 25%, rgba(240, 198, 100, 0.22), transparent 55%),
+        repeating-linear-gradient(90deg, #4b2f1c 0px, #4b2f1c 44px, #3b2313 44px, #3b2313 48px);
+}
+
+.stage[data-role="witness"] .bg-layer {
+    background-image:
+        linear-gradient(180deg, rgba(16, 40, 38, 0.35) 0%, rgba(15, 25, 32, 0.1) 55%, rgba(18, 12, 8, 0.65) 100%),
+        repeating-linear-gradient(90deg, #4f3524 0px, #4f3524 30px, #3f291a 30px, #3f291a 34px);
+}
+
+/* Animated speedlines for dramatic moments */
+.speedlines {
+    position: absolute;
+    inset: -20%;
+    opacity: 0;
+    pointer-events: none;
+    background: repeating-linear-gradient(
+        -8deg,
+        rgba(30, 80, 190, 0.88) 0px,
+        rgba(30, 80, 190, 0.88) 12px,
+        rgba(120, 185, 255, 0.92) 12px,
+        rgba(120, 185, 255, 0.92) 17px,
+        rgba(15, 35, 110, 0.9) 17px,
+        rgba(15, 35, 110, 0.9) 34px
+    );
+    transition: opacity 0.15s ease;
+}
+
+.stage[data-role="prosecution"] .speedlines {
+    background: repeating-linear-gradient(
+        8deg,
+        rgba(150, 22, 42, 0.9) 0px,
+        rgba(150, 22, 42, 0.9) 12px,
+        rgba(255, 110, 120, 0.92) 12px,
+        rgba(255, 110, 120, 0.92) 17px,
+        rgba(75, 10, 20, 0.92) 17px,
+        rgba(75, 10, 20, 0.92) 34px
+    );
+}
+
+.speedlines.active {
+    opacity: 1;
+    animation: speedScroll 0.22s linear infinite;
+}
+
+@keyframes speedScroll {
+    from { transform: translateX(0); }
+    to { transform: translateX(-68px); }
+}
+
+/* Character slot */
+.character-slot {
+    position: absolute;
+    inset: 0 0 112px 0;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    pointer-events: none;
+    z-index: 2;
+}
+
+.character-slot svg,
+.character-slot img.custom-sprite {
+    max-height: 92%;
+    max-width: 82%;
+    object-fit: contain;
+    image-rendering: pixelated;
+    filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.55));
+    transition: transform 0.15s ease;
+}
+
+.character-slot.pose-deskslam svg,
+.character-slot.pose-deskslam img {
+    animation: deskSlamPop 0.25s ease-out;
+}
+@keyframes deskSlamPop {
+    0% { transform: translateY(-16px) scale(1.04); }
+    60% { transform: translateY(8px) scale(1.02); }
+    100% { transform: translateY(0) scale(1); }
+}
+
+.character-slot.pose-shocked svg,
+.character-slot.pose-shocked img {
+    animation: shockRecoil 0.35s ease-out;
+}
+@keyframes shockRecoil {
+    0% { transform: translateX(0) rotate(0deg); }
+    25% { transform: translateX(-14px) rotate(-4deg); }
+    65% { transform: translateX(8px) rotate(2deg); }
+    100% { transform: translateX(0) rotate(0deg); }
+}
+
+/* Wooden courtroom desk */
+.desk-layer {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 92px;
+    height: 46px;
+    z-index: 3;
+    background: linear-gradient(180deg, #b97a45 0%, #8c5226 22%, #683918 100%);
+    border-top: 4px solid #deb076;
+    box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.45);
+}
+
+.stage[data-role="judge"] .desk-layer {
+    height: 54px;
+    background: linear-gradient(180deg, #8b5832 0%, #5c351a 25%, #3d210e 100%);
+    border-top: 5px solid #c99a5b;
+}
+
+/* Evidence popup */
+.evidence-card {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    max-width: 260px;
+    padding: 8px 10px;
+    background: rgba(12, 24, 52, 0.94);
+    border: 2px solid var(--border-gold);
+    border-radius: 6px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6);
+    animation: evidenceSlide 0.25s cubic-bezier(.22,1,.36,1);
+}
+
+.stage[data-role="prosecution"] .evidence-card {
+    right: auto;
+    left: 12px;
+}
+
+@keyframes evidenceSlide {
+    from { opacity: 0; transform: translateY(-12px) scale(0.92); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.evidence-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 4px;
+    background: #1e3a6d;
+    border: 1px solid #60a5fa;
+    display: grid;
+    place-items: center;
+    font-size: 18px;
+    flex-shrink: 0;
+}
+
+.evidence-title {
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    color: #fbbf24;
+}
+
+.evidence-detail {
+    font-family: var(--font-mono, monospace);
+    font-size: 11px;
+    color: #e2e8f0;
+    word-break: break-word;
+    line-height: 1.25;
+}
+
+/* Dramatic Callout Overlay */
+.callout-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 8;
+    display: grid;
+    place-items: center;
+    pointer-events: none;
+    background: radial-gradient(circle, rgba(0,0,0,0.2), rgba(0,0,0,0.55));
+}
+
+.callout-burst {
+    font-weight: 900;
+    font-style: italic;
+    font-size: clamp(32px, 8vw, 62px);
+    letter-spacing: 0.04em;
+    padding: 12px 26px;
+    border-radius: 10px;
+    border: 5px solid #fff;
+    text-transform: uppercase;
+    text-shadow: 4px 4px 0 #000, -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000;
+    box-shadow: 0 0 0 4px #000, 0 14px 40px rgba(0, 0, 0, 0.75);
+    transform: rotate(-5deg);
+    animation: calloutPop 0.75s cubic-bezier(.16,1,.3,1) forwards;
+}
+
+.callout-burst.OBJECTION,
+.callout-burst.GUILTY {
+    background: linear-gradient(135deg, #ff3b30, #b91c1c);
+    color: #fff3b0;
+}
+
+.callout-burst.HOLD_IT {
+    background: linear-gradient(135deg, #2563eb, #1d4ed8);
+    color: #fff;
+}
+
+.callout-burst.TAKE_THAT,
+.callout-burst.NOT_GUILTY {
+    background: linear-gradient(135deg, #f59e0b, #b45309);
+    color: #fff;
+}
+
+@keyframes calloutPop {
+    0% { transform: scale(2.1) rotate(-10deg); opacity: 0; }
+    20% { transform: scale(0.95) rotate(-4deg); opacity: 1; }
+    35% { transform: scale(1.04) rotate(-5deg); opacity: 1; }
+    80% { transform: scale(1) rotate(-5deg); opacity: 1; }
+    100% { transform: scale(1.08) rotate(-5deg); opacity: 0; }
+}
+
+/* Flash */
+.flash-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 7;
+    pointer-events: none;
+    opacity: 0;
+}
+.flash-overlay.flash-white { background: #fff; animation: flashAnim 0.28s ease-out; }
+.flash-overlay.flash-red { background: #ef4444; animation: flashAnim 0.34s ease-out; }
+.flash-overlay.flash-gold { background: #fbbf24; animation: flashAnim 0.32s ease-out; }
+
+@keyframes flashAnim {
+    0% { opacity: 0.75; }
+    100% { opacity: 0; }
+}
+
+/* Audio hint */
+.audio-hint {
+    position: absolute;
+    top: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 9;
+    background: rgba(15, 23, 42, 0.9);
+    color: #fde68a;
+    border: 1px solid #d9a441;
+    border-radius: 999px;
+    padding: 4px 12px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+/* Classic Ace Attorney Dialogue Box */
+.dialogue-wrap {
+    position: relative;
+    z-index: 6;
+    margin: 0 8px 8px 8px;
+}
+
+.nameplate {
+    display: inline-block;
+    padding: 3px 14px;
+    background: linear-gradient(180deg, #1d4ed8, #1e3a8a);
+    border: 2px solid #93c5fd;
+    border-bottom: none;
+    border-radius: 5px 5px 0 0;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    color: #fff;
+    text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.7);
+}
+
+.stage[data-role="prosecution"] .nameplate {
+    background: linear-gradient(180deg, #be123c, #881337);
+    border-color: #fda4af;
+}
+.stage[data-role="judge"] .nameplate {
+    background: linear-gradient(180deg, #b45309, #78350f);
+    border-color: #fcd34d;
+}
+.stage[data-role="witness"] .nameplate {
+    background: linear-gradient(180deg, #047857, #064e3b);
+    border-color: #6ee7b7;
+}
+
+.dialogue-box {
+    position: relative;
+    min-height: 92px;
+    padding: 11px 28px 11px 14px;
+    background: linear-gradient(180deg, rgba(10, 18, 42, 0.93), rgba(6, 11, 28, 0.96));
+    border: 2px solid #93c5fd;
+    border-radius: 0 6px 6px 6px;
+    box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.06), 0 6px 20px rgba(0, 0, 0, 0.65);
+    cursor: pointer;
+}
+
+.dialogue-text {
+    font-size: 15px;
+    line-height: 1.42;
+    font-weight: 600;
+    color: #ffffff;
+    text-shadow: 1px 1px 0 #000;
+    word-wrap: break-word;
+}
+.dialogue-text.thought { color: var(--thought-blue); font-style: italic; }
+.dialogue-text.testimony { color: var(--testimony-green); }
+
+.continue-arrow {
+    position: absolute;
+    right: 10px;
+    bottom: 8px;
+    color: #fb923c;
+    font-size: 13px;
+    animation: bounceArrow 0.6s ease-in-out infinite alternate;
+}
+
+@keyframes bounceArrow {
+    from { transform: translateY(0); }
+    to { transform: translateY(4px); }
+}
+
+/* Transcript Drawer */
+.transcript-drawer {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: min(320px, 85%);
+    z-index: 12;
+    background: rgba(13, 18, 30, 0.97);
+    border-left: 2px solid #33456b;
+    display: flex;
+    flex-direction: column;
+}
+
+.drawer-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px;
+    border-bottom: 1px solid #26334d;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    color: #f3c669;
+}
+
+.transcript-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.transcript-item {
+    padding: 6px 8px;
+    border-radius: 5px;
+    background: #172033;
+    border-left: 3px solid #3b82f6;
+    cursor: pointer;
+    font-size: 12px;
+}
+.transcript-item:hover { background: #212e49; }
+.transcript-item.active { outline: 1px solid #fbbf24; background: #253452; }
+.transcript-item.prosecution { border-left-color: #f43f5e; }
+.transcript-item.judge { border-left-color: #f59e0b; }
+.transcript-item.witness { border-left-color: #10b981; }
+
+.transcript-speaker {
+    font-size: 10px;
+    font-weight: 800;
+    color: #cbd5e1;
+    margin-bottom: 2px;
+}
+.transcript-snippet {
+    color: #e2e8f0;
+    line-height: 1.3;
+}
+
+/* Controls bar */
+.controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 6px 8px;
+    background: #0d121d;
+    border-top: 2px solid #24304a;
+    flex-shrink: 0;
+}
+
+.controls-group {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-wrap: wrap;
+}
+
+.ctrl-btn {
+    background: #1b253b;
+    color: var(--text-main);
+    border: 1px solid #33456b;
+    border-radius: 4px;
+    padding: 4px 8px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    line-height: 1.2;
+}
+.ctrl-btn:hover { background: #263554; }
+.ctrl-btn.primary { background: #1d4ed8; border-color: #60a5fa; }
+.ctrl-btn.primary:hover { background: #2563eb; }
+.ctrl-btn.danger { background: #b91c1c; border-color: #f87171; color: #fff3b0; }
+.ctrl-btn.danger:hover { background: #dc2626; }
+.ctrl-btn.accent { background: #92400e; border-color: #fbbf24; color: #fef3c7; }
+.ctrl-btn.accent:hover { background: #b45309; }
+.ctrl-btn.active { border-color: #22c55e; color: #86efac; }
+
+.icon-btn {
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    font-size: 14px;
+}
+.icon-btn:hover { color: #fff; }
+
+/* Modal */
+.modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    background: rgba(5, 8, 16, 0.78);
+    display: grid;
+    place-items: center;
+    padding: 12px;
+}
+
+.modal {
+    width: min(460px, 100%);
+    background: #141c2e;
+    border: 2px solid #3b4f7a;
+    border-radius: 8px;
+    overflow: hidden;
+    font-size: 12px;
+}
+
+.modal-head, .modal-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 12px;
+    background: #0d121d;
+    border-bottom: 1px solid #26334d;
+}
+.modal-foot { border-bottom: none; border-top: 1px solid #26334d; justify-content: flex-end; gap: 8px; }
+.modal-body { padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.modal-body p { margin: 0; line-height: 1.4; }
+.muted { color: var(--text-muted); }
+
+.path-box, .tree-box {
+    display: block;
+    background: #090d16;
+    border: 1px solid #26334d;
+    border-radius: 4px;
+    padding: 6px 8px;
+    font-family: var(--font-mono, monospace);
+    font-size: 11px;
+    color: #93c5fd;
+    overflow-x: auto;
+    user-select: text;
+    margin: 0;
+}
+
+.hidden { display: none !important; }

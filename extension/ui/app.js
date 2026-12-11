@@ -1,0 +1,482 @@
+import { renderBuiltInSprite } from "/sprites.js";
+import { CourtAudio } from "/audio.js";
+
+const audio = new CourtAudio();
+
+const state = {
+    beats: [],
+    currentIndex: -1,
+    penalty: 5,
+    maxPenalty: 5,
+    playing: true,
+    speed: 1,
+    swapSides: false,
+    assetManifest: null,
+    typingTimer: null,
+    advanceTimer: null,
+    mouthTimer: null,
+    isTyping: false,
+    mouthOpen: false,
+    currentFullText: "",
+};
+
+const els = {
+    liveDot: document.getElementById("liveDot"),
+    beatCounter: document.getElementById("beatCounter"),
+    penaltyBar: document.getElementById("penaltyBar"),
+    btnAssets: document.getElementById("btnAssets"),
+    btnTranscript: document.getElementById("btnTranscript"),
+    stage: document.getElementById("stage"),
+    bgLayer: document.getElementById("bgLayer"),
+    speedlines: document.getElementById("speedlines"),
+    evidenceCard: document.getElementById("evidenceCard"),
+    evidenceIcon: document.getElementById("evidenceIcon"),
+    evidenceTitle: document.getElementById("evidenceTitle"),
+    evidenceDetail: document.getElementById("evidenceDetail"),
+    characterSlot: document.getElementById("characterSlot"),
+    calloutOverlay: document.getElementById("calloutOverlay"),
+    calloutBurst: document.getElementById("calloutBurst"),
+    flashOverlay: document.getElementById("flashOverlay"),
+    audioHint: document.getElementById("audioHint"),
+    nameplate: document.getElementById("nameplate"),
+    dialogueBox: document.getElementById("dialogueBox"),
+    dialogueText: document.getElementById("dialogueText"),
+    continueArrow: document.getElementById("continueArrow"),
+    transcriptDrawer: document.getElementById("transcriptDrawer"),
+    transcriptList: document.getElementById("transcriptList"),
+    btnCloseDrawer: document.getElementById("btnCloseDrawer"),
+    btnPrev: document.getElementById("btnPrev"),
+    btnPlayPause: document.getElementById("btnPlayPause"),
+    btnNext: document.getElementById("btnNext"),
+    btnLive: document.getElementById("btnLive"),
+    btnReplay: document.getElementById("btnReplay"),
+    btnSpeed: document.getElementById("btnSpeed"),
+    btnSwap: document.getElementById("btnSwap"),
+    btnSfx: document.getElementById("btnSfx"),
+    btnBgm: document.getElementById("btnBgm"),
+    btnObjection: document.getElementById("btnObjection"),
+    btnDemo: document.getElementById("btnDemo"),
+    assetsModal: document.getElementById("assetsModal"),
+    assetsSummary: document.getElementById("assetsSummary"),
+    assetsPathBox: document.getElementById("assetsPathBox"),
+    btnCloseModal: document.getElementById("btnCloseModal"),
+    btnDoneModal: document.getElementById("btnDoneModal"),
+    btnRescanAssets: document.getElementById("btnRescanAssets"),
+};
+
+function effectiveRole(role) {
+    if (!state.swapSides) return role;
+    if (role === "defense") return "prosecution";
+    if (role === "prosecution") return "defense";
+    return role;
+}
+
+function renderPenalty() {
+    els.penaltyBar.innerHTML = "";
+    for (let i = 0; i < state.maxPenalty; i++) {
+        const pip = document.createElement("span");
+        pip.className = "penalty-pip" + (i >= state.penalty ? " lost" : "");
+        els.penaltyBar.appendChild(pip);
+    }
+}
+
+function renderAssetBadge() {
+    const m = state.assetManifest;
+    if (!m) return;
+    if (m.customPackActive) {
+        els.btnAssets.textContent = `Custom Pack (${m.count})`;
+        els.btnAssets.classList.add("custom");
+        els.assetsSummary.textContent = `Loaded ${m.count} custom asset(s). Missing slots fall back to the built-in retro pack.`;
+    } else {
+        els.btnAssets.textContent = "Retro Pack";
+        els.btnAssets.classList.remove("custom");
+        els.assetsSummary.textContent = "Using built-in retro pixel-art sprites and Web Audio chiptune SFX.";
+    }
+    els.assetsPathBox.textContent = m.assetsDir || "~/.copilot/extensions/ace-attorney/assets";
+}
+
+function renderTranscript() {
+    els.transcriptList.innerHTML = "";
+    state.beats.forEach((beat, idx) => {
+        const item = document.createElement("div");
+        const role = effectiveRole(beat.role);
+        item.className = `transcript-item ${role}` + (idx === state.currentIndex ? " active" : "");
+        const tag = beat.callout ? ` [${beat.callout.replace("_", " ")}!]` : "";
+        item.innerHTML = `<div class="transcript-speaker">#${idx + 1} ${escapeHtml(beat.speaker)}${escapeHtml(tag)}</div>
+                          <div class="transcript-snippet">${escapeHtml(beat.text)}</div>`;
+        item.addEventListener("click", () => {
+            showBeat(idx, { userTriggered: true });
+        });
+        els.transcriptList.appendChild(item);
+    });
+    const active = els.transcriptList.querySelector(".active");
+    if (active) active.scrollIntoView({ block: "nearest" });
+}
+
+function escapeHtml(s) {
+    return String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+function renderCharacter(role, pose, talking) {
+    const customChar = state.assetManifest?.characters?.[role];
+    const customUrl = customChar
+        ? (talking && customChar.talking) || customChar[pose] || customChar.normal || Object.values(customChar)[0]
+        : null;
+
+    els.characterSlot.className = `character-slot pose-${pose || "normal"}`;
+    if (customUrl) {
+        const existing = els.characterSlot.querySelector("img.custom-sprite");
+        if (existing && existing.getAttribute("src") === customUrl) return;
+        els.characterSlot.innerHTML = `<img class="custom-sprite" src="${customUrl}" alt="${escapeHtml(role)}" />`;
+    } else {
+        els.characterSlot.innerHTML = renderBuiltInSprite(role, pose, talking);
+    }
+}
+
+function clearTimers() {
+    if (state.typingTimer) clearTimeout(state.typingTimer);
+    if (state.advanceTimer) clearTimeout(state.advanceTimer);
+    if (state.mouthTimer) clearInterval(state.mouthTimer);
+    state.typingTimer = null;
+    state.advanceTimer = null;
+    state.mouthTimer = null;
+}
+
+function triggerFlash(color) {
+    if (!color) return;
+    els.flashOverlay.className = "flash-overlay";
+    void els.flashOverlay.offsetWidth;
+    els.flashOverlay.classList.add(`flash-${color}`);
+}
+
+function triggerShake() {
+    els.stage.classList.remove("shake");
+    void els.stage.offsetWidth;
+    els.stage.classList.add("shake");
+}
+
+function triggerCallout(callout) {
+    if (!callout) {
+        els.calloutOverlay.classList.add("hidden");
+        return;
+    }
+    const labels = {
+        OBJECTION: "OBJECTION!",
+        HOLD_IT: "HOLD IT!",
+        TAKE_THAT: "TAKE THAT!",
+        GUILTY: "GUILTY!",
+        NOT_GUILTY: "NOT GUILTY!",
+    };
+    els.calloutBurst.textContent = labels[callout] || callout;
+    els.calloutBurst.className = `callout-burst ${callout}`;
+    els.calloutOverlay.classList.remove("hidden");
+    setTimeout(() => {
+        els.calloutOverlay.classList.add("hidden");
+    }, 760);
+}
+
+function finishTypingNow() {
+    if (!state.isTyping) return;
+    clearTimers();
+    state.isTyping = false;
+    state.mouthOpen = false;
+    els.dialogueText.textContent = state.currentFullText;
+    els.continueArrow.classList.remove("hidden");
+    const beat = state.beats[state.currentIndex];
+    if (beat) renderCharacter(effectiveRole(beat.role), beat.pose, false);
+    scheduleAutoAdvance();
+}
+
+function scheduleAutoAdvance() {
+    if (!state.playing) return;
+    if (state.currentIndex >= state.beats.length - 1) return;
+    const delayMs = Math.max(900, Math.round(1700 / state.speed));
+    state.advanceTimer = setTimeout(() => {
+        if (state.playing && state.currentIndex < state.beats.length - 1) {
+            showBeat(state.currentIndex + 1);
+        }
+    }, delayMs);
+}
+
+function showBeat(index) {
+    if (index < 0 || index >= state.beats.length) return;
+    clearTimers();
+    state.currentIndex = index;
+    const beat = state.beats[index];
+    const role = effectiveRole(beat.role);
+
+    els.beatCounter.textContent = `${index + 1} / ${state.beats.length}`;
+    els.stage.dataset.role = role;
+
+    // Optional custom background
+    const customBg = state.assetManifest?.backgrounds?.[role];
+    els.bgLayer.style.backgroundImage = customBg ? `url("${customBg}")` : "";
+
+    // Speedlines on dramatic poses/callouts
+    const dramatic = Boolean(beat.callout || beat.pose === "pointing" || beat.pose === "deskslam");
+    els.speedlines.classList.toggle("active", dramatic);
+
+    // Evidence card
+    if (beat.evidence) {
+        els.evidenceIcon.textContent = beat.evidence.icon || "📜";
+        els.evidenceTitle.textContent = beat.evidence.title || "EXHIBIT";
+        els.evidenceDetail.textContent = beat.evidence.detail || "";
+        els.evidenceCard.classList.remove("hidden");
+    } else {
+        els.evidenceCard.classList.add("hidden");
+    }
+
+    // Nameplate + text styling
+    els.nameplate.textContent = beat.speaker || "Court";
+    els.dialogueText.className = "dialogue-text" + (beat.style === "thought" ? " thought" : beat.style === "testimony" ? " testimony" : "");
+    els.dialogueText.textContent = "";
+    els.continueArrow.classList.add("hidden");
+
+    // Effects & SFX
+    if (beat.shake) triggerShake();
+    if (beat.flash) triggerFlash(beat.flash);
+    if (beat.callout) triggerCallout(beat.callout);
+    if (beat.sfx) audio.playSfx(beat.sfx);
+    if (beat.bgmMood && audio.bgmEnabled && beat.bgmMood !== audio.bgmMood) {
+        audio.startBgm(beat.bgmMood);
+    }
+
+    // Typewriter animation
+    state.currentFullText = beat.text || "";
+    state.isTyping = true;
+    state.mouthOpen = true;
+    renderCharacter(role, beat.pose, true);
+
+    const isThought = beat.style === "thought";
+    if (!isThought) {
+        state.mouthTimer = setInterval(() => {
+            if (!state.isTyping) return;
+            state.mouthOpen = !state.mouthOpen;
+            renderCharacter(role, beat.pose, state.mouthOpen);
+        }, 120);
+    }
+
+    let pos = 0;
+    const baseDelay = Math.max(12, Math.round(28 / state.speed));
+    const step = () => {
+        if (pos >= state.currentFullText.length) {
+            finishTypingNow();
+            return;
+        }
+        const ch = state.currentFullText[pos++];
+        els.dialogueText.textContent = state.currentFullText.slice(0, pos);
+        if (ch !== " " && !isThought) {
+            audio.playBlip(role);
+        }
+        const pause = ch === "." || ch === "!" || ch === "?" ? baseDelay * 4 : ch === "," ? baseDelay * 2 : baseDelay;
+        state.typingTimer = setTimeout(step, pause);
+    };
+    state.typingTimer = setTimeout(step, beat.callout ? 280 : 30);
+
+    if (!els.transcriptDrawer.classList.contains("hidden")) {
+        renderTranscript();
+    }
+}
+
+function updatePlayButton() {
+    els.btnPlayPause.textContent = state.playing ? "⏸" : "▶";
+}
+
+function unlockAudioOnGesture() {
+    if (!audio.isUnlocked()) {
+        audio.unlock();
+        els.audioHint.classList.add("hidden");
+    }
+}
+
+// Controls wiring
+document.addEventListener("pointerdown", unlockAudioOnGesture, { once: false });
+
+els.dialogueBox.addEventListener("click", () => {
+    unlockAudioOnGesture();
+    if (state.isTyping) {
+        finishTypingNow();
+    } else if (state.currentIndex < state.beats.length - 1) {
+        showBeat(state.currentIndex + 1);
+    }
+});
+
+els.btnPlayPause.addEventListener("click", () => {
+    state.playing = !state.playing;
+    updatePlayButton();
+    if (state.playing && !state.isTyping) scheduleAutoAdvance();
+    else if (!state.playing && state.advanceTimer) clearTimeout(state.advanceTimer);
+});
+
+els.btnPrev.addEventListener("click", () => {
+    if (state.currentIndex > 0) showBeat(state.currentIndex - 1);
+});
+
+els.btnNext.addEventListener("click", () => {
+    if (state.isTyping) finishTypingNow();
+    else if (state.currentIndex < state.beats.length - 1) showBeat(state.currentIndex + 1);
+});
+
+els.btnLive.addEventListener("click", () => {
+    state.playing = true;
+    updatePlayButton();
+    if (state.beats.length > 0) showBeat(state.beats.length - 1);
+});
+
+els.btnReplay.addEventListener("click", () => {
+    state.playing = true;
+    updatePlayButton();
+    if (state.beats.length > 0) showBeat(0);
+});
+
+els.btnSpeed.addEventListener("click", () => {
+    const speeds = [1, 1.5, 2];
+    state.speed = speeds[(speeds.indexOf(state.speed) + 1) % speeds.length];
+    els.btnSpeed.textContent = `${state.speed}x`;
+});
+
+els.btnSwap.addEventListener("click", () => {
+    state.swapSides = !state.swapSides;
+    els.btnSwap.classList.toggle("active", state.swapSides);
+    if (state.currentIndex >= 0) showBeat(state.currentIndex);
+});
+
+els.btnSfx.addEventListener("click", () => {
+    audio.sfxEnabled = !audio.sfxEnabled;
+    els.btnSfx.textContent = audio.sfxEnabled ? "SFX: ON" : "SFX: OFF";
+});
+
+els.btnBgm.addEventListener("click", () => {
+    unlockAudioOnGesture();
+    audio.setBgmEnabled(!audio.bgmEnabled);
+    els.btnBgm.textContent = audio.bgmEnabled ? "BGM: ON" : "BGM: OFF";
+    els.btnBgm.classList.toggle("active", audio.bgmEnabled);
+});
+
+els.btnObjection.addEventListener("click", () => {
+    unlockAudioOnGesture();
+    fetch("/api/callout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ callout: "OBJECTION", text: "OBJECTION!! Wait just a minute!" }),
+    }).catch(() => {});
+});
+
+els.btnDemo.addEventListener("click", () => {
+    unlockAudioOnGesture();
+    fetch("/api/demo", { method: "POST" }).catch(() => {});
+});
+
+els.btnTranscript.addEventListener("click", () => {
+    els.transcriptDrawer.classList.toggle("hidden");
+    if (!els.transcriptDrawer.classList.contains("hidden")) renderTranscript();
+});
+els.btnCloseDrawer.addEventListener("click", () => els.transcriptDrawer.classList.add("hidden"));
+
+els.btnAssets.addEventListener("click", () => els.assetsModal.classList.remove("hidden"));
+els.btnCloseModal.addEventListener("click", () => els.assetsModal.classList.add("hidden"));
+els.btnDoneModal.addEventListener("click", () => els.assetsModal.classList.add("hidden"));
+els.btnRescanAssets.addEventListener("click", async () => {
+    try {
+        const res = await fetch("/api/rescan-assets", { method: "POST" });
+        const manifest = await res.json();
+        state.assetManifest = manifest;
+        audio.setManifest(manifest);
+        renderAssetBadge();
+        if (state.currentIndex >= 0) showBeat(state.currentIndex);
+    } catch {}
+});
+
+document.addEventListener("keydown", (e) => {
+    if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
+    if (e.code === "Space") {
+        e.preventDefault();
+        els.btnPlayPause.click();
+    } else if (e.key === "ArrowRight") {
+        els.btnNext.click();
+    } else if (e.key === "ArrowLeft") {
+        els.btnPrev.click();
+    } else if (e.key.toLowerCase() === "o") {
+        els.btnObjection.click();
+    } else if (e.key.toLowerCase() === "m") {
+        els.btnSfx.click();
+    }
+});
+
+// Show audio unlock hint if browser starts suspended
+setTimeout(() => {
+    if (!audio.isUnlocked()) els.audioHint.classList.remove("hidden");
+}, 400);
+els.audioHint.addEventListener("click", unlockAudioOnGesture);
+
+// Live SSE connection to the extension server
+function connectEvents() {
+    const es = new EventSource("/events");
+
+    es.onopen = () => {
+        els.liveDot.classList.remove("offline");
+    };
+
+    es.onerror = () => {
+        els.liveDot.classList.add("offline");
+    };
+
+    es.addEventListener("init", (e) => {
+        const snap = JSON.parse(e.data);
+        state.beats = snap.beats || [];
+        state.penalty = snap.penalty ?? 5;
+        state.maxPenalty = snap.maxPenalty ?? 5;
+        state.assetManifest = snap.assetManifest || null;
+        audio.setManifest(state.assetManifest);
+        renderPenalty();
+        renderAssetBadge();
+        if (state.beats.length > 0) {
+            showBeat(Math.max(0, state.beats.length - 1));
+        }
+    });
+
+    es.addEventListener("beats", (e) => {
+        const payload = JSON.parse(e.data);
+        const incoming = payload.beats || [];
+        if (!incoming.length) return;
+        const wasAtEnd = state.currentIndex === state.beats.length - 1 || state.currentIndex === -1;
+        const firstNewIdx = state.beats.length;
+        state.beats.push(...incoming);
+        if (typeof payload.penalty === "number") {
+            state.penalty = payload.penalty;
+            renderPenalty();
+        }
+        els.beatCounter.textContent = `${Math.max(1, state.currentIndex + 1)} / ${state.beats.length}`;
+        if (wasAtEnd && state.playing && !state.isTyping) {
+            showBeat(firstNewIdx);
+        } else if (wasAtEnd && state.playing && state.isTyping) {
+            // Will auto-advance into firstNewIdx as soon as current beat finishes typing
+        }
+        if (!els.transcriptDrawer.classList.contains("hidden")) renderTranscript();
+    });
+
+    es.addEventListener("reset", (e) => {
+        const snap = JSON.parse(e.data);
+        clearTimers();
+        state.beats = snap.beats || [];
+        state.penalty = snap.penalty ?? 5;
+        state.currentIndex = -1;
+        renderPenalty();
+        if (state.beats.length > 0) {
+            showBeat(0);
+        } else {
+            els.dialogueText.textContent = "Courtroom cleared. Waiting for next objection...";
+            els.beatCounter.textContent = "0 / 0";
+        }
+        if (!els.transcriptDrawer.classList.contains("hidden")) renderTranscript();
+    });
+
+    es.addEventListener("assets", (e) => {
+        state.assetManifest = JSON.parse(e.data);
+        audio.setManifest(state.assetManifest);
+        renderAssetBadge();
+        if (state.currentIndex >= 0) showBeat(state.currentIndex);
+    });
+}
+
+connectEvents();

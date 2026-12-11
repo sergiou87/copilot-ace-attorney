@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ace Attorney Courtroom</title>
+    <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+    <div id="app" class="app">
+        <header class="topbar">
+            <div class="topbar-left">
+                <span class="live-dot" id="liveDot" title="Connected to live Copilot session"></span>
+                <span class="case-title">COPILOT COURTROOM</span>
+                <span class="beat-counter" id="beatCounter">0 / 0</span>
+            </div>
+            <div class="topbar-right">
+                <div class="penalty-bar" id="penaltyBar" title="Defense Credibility"></div>
+                <button class="chip-btn" id="btnAssets" title="Asset pack status">Retro Pack</button>
+                <button class="chip-btn" id="btnTranscript" title="Toggle Court Record">Record</button>
+            </div>
+        </header>
+
+        <main class="stage-wrap">
+            <div class="stage" id="stage" data-role="judge">
+                <!-- Background layer -->
+                <div class="bg-layer" id="bgLayer"></div>
+                <!-- Dramatic speedlines -->
+                <div class="speedlines" id="speedlines"></div>
+
+                <!-- Evidence card popup -->
+                <div class="evidence-card hidden" id="evidenceCard">
+                    <div class="evidence-icon" id="evidenceIcon">🔍</div>
+                    <div class="evidence-meta">
+                        <div class="evidence-title" id="evidenceTitle">EXHIBIT</div>
+                        <div class="evidence-detail" id="evidenceDetail"></div>
+                    </div>
+                </div>
+
+                <!-- Character sprite -->
+                <div class="character-slot" id="characterSlot"></div>
+
+                <!-- Courtroom wooden desk foreground -->
+                <div class="desk-layer" id="deskLayer"></div>
+
+                <!-- Dramatic callout burst (OBJECTION / HOLD IT / TAKE THAT / VERDICT) -->
+                <div class="callout-overlay hidden" id="calloutOverlay">
+                    <div class="callout-burst" id="calloutBurst">OBJECTION!</div>
+                </div>
+
+                <!-- Screen flash -->
+                <div class="flash-overlay" id="flashOverlay"></div>
+
+                <!-- Audio unlock hint -->
+                <button class="audio-hint hidden" id="audioHint">Click to enable courtroom audio</button>
+
+                <!-- Classic Ace Attorney dialogue box -->
+                <div class="dialogue-wrap" id="dialogueWrap">
+                    <div class="nameplate" id="nameplate">Judge</div>
+                    <div class="dialogue-box" id="dialogueBox">
+                        <div class="dialogue-text" id="dialogueText"></div>
+                        <span class="continue-arrow hidden" id="continueArrow">▼</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Slide-over Court Record (transcript) -->
+            <aside class="transcript-drawer hidden" id="transcriptDrawer">
+                <div class="drawer-header">
+                    <span>COURT RECORD</span>
+                    <button class="icon-btn" id="btnCloseDrawer" title="Close">✕</button>
+                </div>
+                <div class="transcript-list" id="transcriptList"></div>
+            </aside>
+        </main>
+
+        <footer class="controls">
+            <div class="controls-group">
+                <button class="ctrl-btn" id="btnPrev" title="Previous beat (←)">⏮</button>
+                <button class="ctrl-btn primary" id="btnPlayPause" title="Play / Pause (Space)">⏸</button>
+                <button class="ctrl-btn" id="btnNext" title="Next beat (→)">⏭</button>
+                <button class="ctrl-btn" id="btnLive" title="Jump to latest live beat">LIVE</button>
+                <button class="ctrl-btn" id="btnReplay" title="Replay trial from start">↺</button>
+            </div>
+            <div class="controls-group">
+                <button class="ctrl-btn" id="btnSpeed" title="Text & playback speed">1x</button>
+                <button class="ctrl-btn" id="btnSwap" title="Swap User & Copilot sides">Swap</button>
+                <button class="ctrl-btn" id="btnSfx" title="Toggle SFX & blips">SFX: ON</button>
+                <button class="ctrl-btn" id="btnBgm" title="Toggle Courtroom BGM">BGM: OFF</button>
+                <button class="ctrl-btn danger" id="btnObjection" title="Fire OBJECTION! (O)">OBJECTION!</button>
+                <button class="ctrl-btn accent" id="btnDemo" title="Play sample trial">Demo</button>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Asset pack info modal -->
+    <div class="modal-backdrop hidden" id="assetsModal">
+        <div class="modal">
+            <div class="modal-head">
+                <strong>Asset Pack Configuration</strong>
+                <button class="icon-btn" id="btnCloseModal">✕</button>
+            </div>
+            <div class="modal-body">
+                <p id="assetsSummary"></p>
+                <p class="muted">Drop your own sprites, backgrounds, music, or SFX into:</p>
+                <code class="path-box" id="assetsPathBox"></code>
+                <pre class="tree-box">assets/
+  characters/
+    defense/      (normal.gif, pointing.gif, deskslam.gif, shocked.gif...)
+    prosecution/  (normal.gif, pointing.gif, confident.gif...)
+    judge/        (normal.gif, gavel.gif, shocked.gif...)
+    witness/      (normal.gif, confident.gif, shocked.gif...)
+  backgrounds/    (defense.png, prosecution.png, judge.png, witness.png)
+  music/          (trial.mp3, pursuit.mp3, victory.mp3)
+  sounds/         (objection.mp3, holdit.mp3, takethat.mp3, gavel.mp3, deskslam.mp3)</pre>
+                <p class="muted">Also supports <code>objection_engine</code> folder names (phoenix, edgeworth, judge, gumshoe) or <code>$COPILOT_ACE_ATTORNEY_ASSETS</code>.</p>
+            </div>
+            <div class="modal-foot">
+                <button class="ctrl-btn primary" id="btnRescanAssets">Rescan Folder</button>
+                <button class="ctrl-btn" id="btnDoneModal">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module" src="/app.js"></script>
+</body>
+</html>
