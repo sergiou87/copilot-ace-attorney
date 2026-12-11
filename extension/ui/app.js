@@ -476,11 +476,14 @@ function showBeat(index) {
     els.dialogueText.textContent = "";
     els.continueArrow.classList.add("hidden");
 
-    // Effects & SFX
+    // Effects & SFX (every OBJECTION / HOLD_IT / TAKE_THAT callout always plays its voice clip)
     if (beat.shake) triggerShake();
     if (beat.flash) triggerFlash(beat.flash);
     if (beat.callout) triggerCallout(beat.callout);
-    if (beat.sfx) audio.playSfx(beat.sfx, role);
+    const calloutSfxMap = { OBJECTION: "objection", HOLD_IT: "holdit", TAKE_THAT: "takethat" };
+    const calloutSfx = beat.callout ? calloutSfxMap[beat.callout] : null;
+    if (calloutSfx) audio.playSfx(calloutSfx, role);
+    if (beat.sfx && beat.sfx !== calloutSfx) audio.playSfx(beat.sfx, role);
     if (beat.bgmMood && audio.bgmEnabled && beat.bgmMood !== audio.bgmMood) {
         audio.startBgm(beat.bgmMood);
     }
