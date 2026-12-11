@@ -2,6 +2,16 @@
 
 A custom GitHub Copilot canvas extension that turns your live Copilot agent conversation into a real-time Ace Attorney courtroom trial.
 
+## Demos
+
+### Live Copilot session
+
+https://github.com/user-attachments/assets/d2dbb247-4e7c-474b-9aaf-4e3fc249b919
+
+### Built-in Demo button
+
+https://github.com/user-attachments/assets/558e3fe5-bc83-4d6e-ad8a-4610b7501066
+
 ## Cast
 
 | Courtroom Role | Who Plays It | Triggers |
