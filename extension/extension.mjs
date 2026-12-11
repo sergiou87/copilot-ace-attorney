@@ -171,7 +171,7 @@ async function startServer(instanceId) {
                             "Accept-Ranges": "bytes",
                             "Content-Range": `bytes ${start}-${end}/${totalSize}`,
                             "Content-Length": end - start + 1,
-                            "Cache-Control": "public, max-age=60",
+                            "Cache-Control": "public, max-age=3600, immutable",
                         });
                         createReadStream(filePath, { start, end }).pipe(res);
                         return;
@@ -185,7 +185,7 @@ async function startServer(instanceId) {
                 "Content-Type": mime,
                 "Accept-Ranges": "bytes",
                 "Content-Length": totalSize,
-                "Cache-Control": "public, max-age=60",
+                "Cache-Control": "public, max-age=3600, immutable",
             });
             createReadStream(filePath).pipe(res);
             return;

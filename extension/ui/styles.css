@@ -137,6 +137,7 @@ html, body {
     flex-direction: column;
     justify-content: flex-end;
     background: #1b2234;
+    contain: layout style paint;
 }
 
 .stage.ds-frame {
@@ -149,14 +150,15 @@ html, body {
 }
 
 .stage.shake {
+    will-change: transform;
     animation: stageShake 0.35s cubic-bezier(.36,.07,.19,.97) both;
 }
 
 @keyframes stageShake {
-    10%, 90% { transform: translate(-4px, 2px); }
-    20%, 80% { transform: translate(6px, -3px); }
-    30%, 50%, 70% { transform: translate(-7px, 3px); }
-    40%, 60% { transform: translate(7px, -2px); }
+    10%, 90% { transform: translate3d(-4px, 2px, 0); }
+    20%, 80% { transform: translate3d(6px, -3px, 0); }
+    30%, 50%, 70% { transform: translate3d(-7px, 3px, 0); }
+    40%, 60% { transform: translate3d(7px, -2px, 0); }
 }
 
 /* Courtroom backgrounds per role */
@@ -165,7 +167,7 @@ html, body {
     inset: 0;
     background-size: cover;
     background-position: center;
-    transition: filter 0.2s ease;
+    will-change: transform;
 }
 
 .stage[data-role="defense"] .bg-layer {
@@ -224,20 +226,24 @@ html, body {
 
 .speedlines.active {
     opacity: 1;
+    will-change: transform;
     animation: speedScroll 0.22s linear infinite;
 }
 
+/* GPU-composited scrolling bg_action.png (768x192 = 300% stage width = 75% of 400% layer) */
 .speedlines.custom-action {
-    inset: 0;
-    background-size: auto 100%;
+    top: 0;
+    left: 0;
+    right: auto;
+    bottom: auto;
+    width: 400%;
+    height: 100%;
+    background-size: 75% 100%;
     background-repeat: repeat-x;
     background-position: 0 0;
     image-rendering: pixelated;
     z-index: 1;
-}
-
-.stage[data-role="prosecution"] .speedlines.custom-action {
-    transform: scaleX(-1);
+    will-change: transform;
 }
 
 .speedlines.custom-action.active {
@@ -245,14 +251,23 @@ html, body {
     animation: actionBgScroll 0.28s linear infinite;
 }
 
+.stage[data-role="prosecution"] .speedlines.custom-action.active {
+    animation: actionBgScrollRev 0.28s linear infinite;
+}
+
 @keyframes actionBgScroll {
-    from { background-position-x: 0; }
-    to { background-position-x: -300cqw; }
+    from { transform: translate3d(0%, 0, 0); }
+    to { transform: translate3d(-75%, 0, 0); }
+}
+
+@keyframes actionBgScrollRev {
+    from { transform: translate3d(-75%, 0, 0) scaleX(-1); }
+    to { transform: translate3d(0%, 0, 0) scaleX(-1); }
 }
 
 @keyframes speedScroll {
-    from { transform: translateX(0); }
-    to { transform: translateX(-68px); }
+    from { transform: translate3d(0, 0, 0); }
+    to { transform: translate3d(-68px, 0, 0); }
 }
 
 /* Character slot */
@@ -689,15 +704,22 @@ html, body {
     background-repeat: no-repeat;
 }
 
+/* GPU-composited panoramic bg_main.png (1296x192 = 506.25% of 256px frame) */
 .stage.has-panoramic-bg .bg-layer {
+    inset: auto;
+    top: 0;
+    left: 0;
+    width: 506.25%;
+    height: 100%;
     image-rendering: pixelated;
-    background-size: auto 100%;
+    background-size: 100% 100%;
     background-repeat: no-repeat;
-    transition: background-position 0.34s cubic-bezier(.22,1,.36,1);
+    transition: transform 0.32s cubic-bezier(.22,1,.36,1);
+    will-change: transform;
 }
-.stage.has-panoramic-bg[data-role="defense"] .bg-layer { background-position: 0% 0%; }
-.stage.has-panoramic-bg[data-role="witness"] .bg-layer { background-position: 50% 0%; }
-.stage.has-panoramic-bg[data-role="prosecution"] .bg-layer { background-position: 100% 0%; }
+.stage.has-panoramic-bg[data-role="defense"] .bg-layer { transform: translate3d(0%, 0, 0); }
+.stage.has-panoramic-bg[data-role="witness"] .bg-layer { transform: translate3d(-40.123%, 0, 0); }
+.stage.has-panoramic-bg[data-role="prosecution"] .bg-layer { transform: translate3d(-80.247%, 0, 0); }
 
 .stage.has-custom-bg .desk-layer {
     display: none;
@@ -957,7 +979,6 @@ html, body {
     height: 100%;
     object-fit: contain;
     image-rendering: pixelated;
-    filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.55));
 }
 
 .hidden { display: none !important; }

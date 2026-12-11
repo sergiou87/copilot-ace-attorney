@@ -13,10 +13,13 @@ export class CourtAudio {
         this.customBgmAudio = null;
         this.customBgmUrl = null;
         this.lastBlipAt = 0;
+        this.bufferCache = new Map(); // url -> AudioBuffer
+        this.bufferLoading = new Set();
     }
 
     setManifest(manifest) {
         this.manifest = manifest;
+        this.preloadSfx();
     }
 
     ensureContext() {
@@ -37,11 +40,46 @@ export class CourtAudio {
 
     unlock() {
         const ctx = this.ensureContext();
+        this.preloadSfx();
         if (this.bgmEnabled) this.startBgm(this.bgmMood);
         return Boolean(ctx);
     }
 
+    preloadSfx() {
+        const sounds = this.manifest?.sounds;
+        if (!sounds) return;
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        for (const url of new Set(Object.values(sounds))) {
+            if (!url || this.bufferCache.has(url) || this.bufferLoading.has(url)) continue;
+            this.bufferLoading.add(url);
+            fetch(url)
+                .then((r) => (r.ok ? r.arrayBuffer() : null))
+                .then((buf) => (buf ? ctx.decodeAudioData(buf) : null))
+                .then((decoded) => {
+                    if (decoded) this.bufferCache.set(url, decoded);
+                })
+                .catch(() => {})
+                .finally(() => this.bufferLoading.delete(url));
+        }
+    }
+
     playCustomAudio(url, volume = 0.7) {
+        const ctx = this.ensureContext();
+        const decoded = this.bufferCache.get(url);
+        if (ctx && decoded && ctx.state === "running") {
+            const src = ctx.createBufferSource();
+            const gain = ctx.createGain();
+            src.buffer = decoded;
+            gain.gain.value = volume;
+            src.connect(gain);
+            gain.connect(ctx.destination);
+            src.start(0);
+            return true;
+        }
+        // Kick off decode for next time; skip spawning raw <audio> for rapid blips
+        if (!this.bufferLoading.has(url)) this.preloadSfx();
+        if (volume < 0.4) return false;
         try {
             const audio = new Audio(url);
             audio.volume = volume;

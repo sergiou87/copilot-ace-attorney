@@ -12,13 +12,39 @@ const state = {
     speed: 1,
     swapSides: false,
     assetManifest: null,
-    typingTimer: null,
+    typingRaf: null,
     advanceTimer: null,
-    mouthTimer: null,
+    calloutTimer: null,
     isTyping: false,
     mouthOpen: false,
     currentFullText: "",
 };
+
+const preloadedImages = new Map();
+
+function preloadAssetImages(manifest) {
+    if (!manifest) return;
+    const urls = new Set();
+    for (const u of Object.values(manifest.backgrounds || {})) if (u) urls.add(u);
+    for (const u of Object.values(manifest.ui || {})) if (typeof u === "string") urls.add(u);
+    for (const u of Object.values(manifest.callouts || {})) if (u) urls.add(u);
+    for (const poses of Object.values(manifest.characters || {})) {
+        for (const entry of Object.values(poses || {})) {
+            if (typeof entry === "string") urls.add(entry);
+            else if (entry) {
+                if (entry.idle) urls.add(entry.idle);
+                if (entry.talking) urls.add(entry.talking);
+            }
+        }
+    }
+    for (const url of urls) {
+        if (preloadedImages.has(url)) continue;
+        const img = new Image();
+        img.decoding = "async";
+        img.src = url;
+        preloadedImages.set(url, img);
+    }
+}
 
 const els = {
     liveDot: document.getElementById("liveDot"),
@@ -184,37 +210,48 @@ function renderCharacter(role, pose, talking) {
 
     els.characterSlot.className = `character-slot pose-${pose || "normal"}` + (customUrl ? " custom-pack" : "");
     if (customUrl) {
-        const existing = els.characterSlot.querySelector("img.custom-sprite");
-        if (existing && existing.getAttribute("src") === customUrl) return;
-        els.characterSlot.innerHTML = `<img class="custom-sprite" src="${customUrl}" alt="${escapeHtml(role)}" />`;
+        let img = els.characterSlot.firstElementChild;
+        if (!img || img.tagName !== "IMG" || !img.classList.contains("custom-sprite")) {
+            img = document.createElement("img");
+            img.className = "custom-sprite";
+            img.decoding = "async";
+            els.characterSlot.replaceChildren(img);
+        }
+        if (img.getAttribute("src") !== customUrl) {
+            img.setAttribute("src", customUrl);
+        }
+        img.alt = role;
     } else {
         els.characterSlot.innerHTML = renderBuiltInSprite(role, pose, talking);
     }
 }
 
 function clearTimers() {
-    if (state.typingTimer) clearTimeout(state.typingTimer);
+    if (state.typingRaf) cancelAnimationFrame(state.typingRaf);
     if (state.advanceTimer) clearTimeout(state.advanceTimer);
-    if (state.mouthTimer) clearInterval(state.mouthTimer);
-    state.typingTimer = null;
+    if (state.calloutTimer) clearTimeout(state.calloutTimer);
+    state.typingRaf = null;
     state.advanceTimer = null;
-    state.mouthTimer = null;
+    state.calloutTimer = null;
 }
 
 function triggerFlash(color) {
     if (!color) return;
     els.flashOverlay.className = "flash-overlay";
-    void els.flashOverlay.offsetWidth;
-    els.flashOverlay.classList.add(`flash-${color}`);
+    requestAnimationFrame(() => {
+        els.flashOverlay.classList.add(`flash-${color}`);
+    });
 }
 
 function triggerShake() {
     els.stage.classList.remove("shake");
-    void els.stage.offsetWidth;
-    els.stage.classList.add("shake");
+    requestAnimationFrame(() => {
+        els.stage.classList.add("shake");
+    });
 }
 
 function triggerCallout(callout) {
+    if (state.calloutTimer) clearTimeout(state.calloutTimer);
     if (!callout) {
         els.calloutOverlay.classList.add("hidden");
         return;
@@ -238,8 +275,9 @@ function triggerCallout(callout) {
         els.calloutBurst.className = `callout-burst ${callout}`;
     }
     els.calloutOverlay.classList.remove("hidden");
-    setTimeout(() => {
+    state.calloutTimer = setTimeout(() => {
         els.calloutOverlay.classList.add("hidden");
+        state.calloutTimer = null;
     }, 850);
 }
 
@@ -315,18 +353,14 @@ function showBeat(index) {
         els.evidenceCard.classList.add("hidden");
     }
 
-    // Nameplate + text styling (auto-fit font size so text never clips at bottom of DS box)
+    // Nameplate + text styling (zero-reflow font-size fit by length)
     els.nameplate.textContent = beat.speaker || "Court";
     els.dialogueText.className = "dialogue-text" + (beat.style === "thought" ? " thought" : beat.style === "testimony" ? " testimony" : "");
-    els.dialogueText.style.fontSize = "";
-    const fullForMeasure = beat.text || "...";
-    els.dialogueText.textContent = fullForMeasure;
+    const fullText = beat.text || "...";
     if (els.stage.classList.contains("has-v4-textbox") || els.stage.classList.contains("has-custom-textbox")) {
-        let sizeCqw = 4.3;
-        while (els.dialogueBox.scrollHeight > els.dialogueBox.clientHeight + 1 && sizeCqw > 2.8) {
-            sizeCqw = Math.round((sizeCqw - 0.25) * 100) / 100;
-            els.dialogueText.style.fontSize = `${sizeCqw}cqw`;
-        }
+        els.dialogueText.style.fontSize = fullText.length > 120 ? "3.5cqw" : fullText.length > 96 ? "3.9cqw" : "";
+    } else {
+        els.dialogueText.style.fontSize = "";
     }
     els.dialogueText.textContent = "";
     els.continueArrow.classList.add("hidden");
@@ -340,38 +374,47 @@ function showBeat(index) {
         audio.startBgm(beat.bgmMood);
     }
 
-    // Typewriter animation
-    state.currentFullText = beat.text || "";
+    // 60fps requestAnimationFrame typewriter + mouth loop
+    state.currentFullText = fullText;
     state.isTyping = true;
     state.mouthOpen = true;
     const isThought = beat.style === "thought";
+    const hasCustomChar = Boolean(state.assetManifest?.characters?.[role]);
     renderCharacter(role, beat.pose, !isThought);
 
-    const hasCustomChar = Boolean(state.assetManifest?.characters?.[role]);
-    if (!isThought && !hasCustomChar) {
-        state.mouthTimer = setInterval(() => {
-            if (!state.isTyping) return;
+    let pos = 0;
+    const baseDelay = Math.max(12, 28 / state.speed);
+    const startDelay = beat.callout ? 280 : 16;
+    let nextCharAt = performance.now() + startDelay;
+    let lastMouthAt = performance.now();
+
+    const tick = (now) => {
+        if (!state.isTyping) return;
+        let advanced = false;
+        while (now >= nextCharAt && pos < state.currentFullText.length) {
+            const ch = state.currentFullText[pos++];
+            advanced = true;
+            if (ch !== " " && !isThought) {
+                audio.playBlip(role);
+            }
+            const pause = ch === "." || ch === "!" || ch === "?" ? baseDelay * 4 : ch === "," ? baseDelay * 2 : baseDelay;
+            nextCharAt += pause;
+        }
+        if (advanced) {
+            els.dialogueText.textContent = state.currentFullText.slice(0, pos);
+        }
+        if (!isThought && !hasCustomChar && now - lastMouthAt >= 120) {
+            lastMouthAt = now;
             state.mouthOpen = !state.mouthOpen;
             renderCharacter(role, beat.pose, state.mouthOpen);
-        }, 120);
-    }
-
-    let pos = 0;
-    const baseDelay = Math.max(12, Math.round(28 / state.speed));
-    const step = () => {
+        }
         if (pos >= state.currentFullText.length) {
             finishTypingNow();
             return;
         }
-        const ch = state.currentFullText[pos++];
-        els.dialogueText.textContent = state.currentFullText.slice(0, pos);
-        if (ch !== " " && !isThought) {
-            audio.playBlip(role);
-        }
-        const pause = ch === "." || ch === "!" || ch === "?" ? baseDelay * 4 : ch === "," ? baseDelay * 2 : baseDelay;
-        state.typingTimer = setTimeout(step, pause);
+        state.typingRaf = requestAnimationFrame(tick);
     };
-    state.typingTimer = setTimeout(step, beat.callout ? 280 : 30);
+    state.typingRaf = requestAnimationFrame(tick);
 
     if (!els.transcriptDrawer.classList.contains("hidden")) {
         renderTranscript();
@@ -528,6 +571,7 @@ function connectEvents() {
         state.maxPenalty = snap.maxPenalty ?? 5;
         state.assetManifest = snap.assetManifest || null;
         audio.setManifest(state.assetManifest);
+        preloadAssetImages(state.assetManifest);
         renderPenalty();
         renderAssetBadge();
         if (state.beats.length > 0) {
@@ -574,6 +618,7 @@ function connectEvents() {
     es.addEventListener("assets", (e) => {
         state.assetManifest = JSON.parse(e.data);
         audio.setManifest(state.assetManifest);
+        preloadAssetImages(state.assetManifest);
         renderAssetBadge();
         if (state.currentIndex >= 0) showBeat(state.currentIndex);
     });
